@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, useEffect, type ReactNode } from "react";
 import type { LoginResult, User } from "./auth";
+import { setUnauthorizedHandler } from "./apiUtils";
 
 type AuthContextType = {
     user: User | null;
@@ -24,6 +25,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
     const [token, setToken] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(true);
+
+    useEffect(() => {
+        setUnauthorizedHandler(logout);
+    }, []);
 
     useEffect(() => {
         try {

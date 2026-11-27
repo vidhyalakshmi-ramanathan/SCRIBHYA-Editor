@@ -16,7 +16,6 @@ export default function LoginPage() {
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
-    const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
     const [errors, setErrors] = useState({
         email: "",
@@ -53,7 +52,10 @@ export default function LoginPage() {
         
         if (!validateForm()) return;
         
-        setError("");
+        setErrors({
+            email:"",
+            password: "",
+        });
         setLoading(true);
 
         try {
@@ -122,15 +124,6 @@ export default function LoginPage() {
                             error={errors.password}
                         />
                     </div>
-
-                    {/* {error && (
-                        <AppAlert
-                            title="Login failed"
-                            message={error}
-                            severity="error"
-                            onClose={() => setError("")}
-                        />
-                    )} */}
 
                     <Button
                         type="submit"

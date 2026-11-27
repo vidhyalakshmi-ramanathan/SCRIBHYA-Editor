@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { FileText, X, LayoutDashboard, FolderOpen, Users, Clock3, Settings, LogOut, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/app/lib/authContext";
@@ -15,17 +15,34 @@ const navigationItems = [
     { label: "Dashboard", href: "/", icon: LayoutDashboard },
     { label: "My documents", href: "/documents", icon: FolderOpen },
     { label: "Shared with me", href: "/shared", icon: Users },
-    { label: "Recent activity", href: "/activity", icon: Clock3 },
+    // { label: "Recent activity", href: "/activity", icon: Clock3 },
 ];
 
 export default function Sidebar({ open, onClose }: SidebarProps) {
     const pathname = usePathname();
     const router = useRouter();
     const { user, logout } = useAuth();
+    const searchParams = useSearchParams();
+    const from = searchParams.get("from");
 
     function isActive(href: string) {
-        if (href === "/") return pathname === "/";
-            return pathname === href || pathname.startsWith(`${href}/`);
+        if (pathname === "/") {
+            return href === "/";
+        }
+
+        if (pathname.startsWith("/documents/")) {
+            const source = from || "documents";
+
+            const sourceRoutes: Record<string, string> = {
+                documents: "/documents",
+                shared: "/shared",
+                dashboard: "/",
+            };
+
+            return sourceRoutes[source] === href;
+        }
+
+        return pathname === href || pathname.startsWith(`${href}/`);
     }
 
     function handleLogout() {

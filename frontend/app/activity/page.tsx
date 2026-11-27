@@ -1,6 +1,5 @@
 "use client";
 
-import { useAppShell } from "@/components/layouts/AppShell";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -10,6 +9,7 @@ import {
     CardTitle,
 } from "@/components/ui/card";
 import { Pencil, Share2, Plus, Activity, Search, Clock3, History } from "lucide-react";
+import { useAppShell } from "@/components/layouts/AppShellContent";
 
 const activities = [
   {

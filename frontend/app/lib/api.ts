@@ -1,3 +1,5 @@
+import { ApiError } from "./apiUtils";
+
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 
 export async function apiRequest<T>(
@@ -23,8 +25,20 @@ export async function apiRequest<T>(
     const result = await response.json().catch(() => null);
 
     if (!response.ok) {
-        throw new Error(result?.message ?? result?.Message ?? `Request failed with status ${response.status}`);
-    }
+        if (response.status === 401) {
+            unauthorizedHandler?.();
+        }
+
+        throw new ApiError(
+            result?.message ?? result?.Message ??
+            `Request failed with status ${response.status}`,
+            response.status
+        );
+}
 
     return result as T;
+}
+
+function unauthorizedHandler() {
+    throw new Error("Function not implemented.");
 }

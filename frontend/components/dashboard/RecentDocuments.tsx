@@ -1,45 +1,15 @@
 "use client";
 
-import { FileText, Clock3, MoreHorizontal, Eye } from "lucide-react";
+import { FileText, Clock3, ArrowRight } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import Link from "next/link";
+import AvatarGroup from "../common/AvatarGroup";
+import { formatRelativeTime } from "@/app/lib/utils";
+import { RecentDocumentsProps } from "@/app/lib/props";
+import { useAuth } from "@/app/lib/authContext";
 
-import { Button } from "@/components/ui/button";
-import {
-    Card,
-    CardContent,
-    CardHeader,
-    CardTitle,
-} from "@/components/ui/card";
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-
-type DocumentItem = {
-    title: string;
-    category: string;
-    updated: string;
-    initials: string;
-    color: string;
-};
-
-type RecentDocumentsProps = {
-    documents: DocumentItem[];
-    searchQuery: string;
-};
-
-const colorStyles: Record<string, string> = {
-    blue: "bg-blue-100 text-blue-700",
-    purple: "bg-purple-100 text-purple-700",
-    green: "bg-emerald-100 text-emerald-700",
-    orange: "bg-orange-100 text-orange-700",
-};
-
-export default function RecentDocuments({
-    documents,
-    searchQuery,
-}: RecentDocumentsProps) {
+export default function RecentDocuments({ documents, searchQuery }: RecentDocumentsProps) {
+    const { user } = useAuth();
     const filteredDocuments = documents.filter((doc) =>
         doc.title.toLowerCase().includes(searchQuery.trim().toLowerCase()),
     );
@@ -64,16 +34,8 @@ export default function RecentDocuments({
             {filteredDocuments.length > 0 ? (
                 <div className="divide-y divide-slate-100">
                     {filteredDocuments.map((doc) => (
-                        <div
-                            key={doc.title}
-                            className="flex items-center gap-3 px-5 py-4 transition hover:bg-slate-50 sm:gap-4"
-                        >
-                            <div
-                                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
-                                    colorStyles[doc.color] ??
-                                    "bg-slate-100 text-slate-600"
-                                }`}
-                            >
+                        <Link href={`/documents/${doc.documentID}?from=dashboard`} key={doc.documentID} className="flex items-center gap-3 px-5 py-4 transition hover:bg-slate-50 sm:gap-4">
+                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-700">
                                 <FileText size={21} />
                             </div>
 
@@ -86,58 +48,38 @@ export default function RecentDocuments({
                                 </p>
                             </div>
 
-                            <div className="hidden items-center gap-1.5 text-xs text-slate-500 md:flex">
+                            <div className="hidden w-28 shrink-0 items-center gap-1.5 text-xs text-slate-500 md:flex">
                                 <Clock3 size={14} />
-                                <span>{doc.updated}</span>
+                                <span className="truncate"> {formatRelativeTime(doc.updatedAt)} </span>
                             </div>
-
-                            <div className="hidden items-center -space-x-2 sm:flex">
-                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-white bg-amber-100 text-xs font-semibold text-slate-700">
-                                    {doc.initials}
-                                </div>
-
-                                <div
-                                    aria-label="Additional collaborators"
-                                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-white bg-slate-100 text-xs font-semibold text-slate-600"
-                                >
-                                    +
-                                </div>
+                                
+                            <div className="hidden w-28 shrink-0 justify-end sm:flex">
+                                <AvatarGroup
+                                    members={doc.members ?? []}
+                                    ownerID={doc.ownerID}
+                                    currentUserID={user?.userID ?? ""}
+                                    max={2}
+                                />
                             </div>
-                            <DropdownMenu>
-                                <DropdownMenuTrigger className="h-9 w-9 shrink-0 text-slate-400 hover:text-slate-700">
-                                    <MoreHorizontal size={19} />
-                                </DropdownMenuTrigger>
-
-                                <DropdownMenuContent align="end">
-                                    <DropdownMenuItem
-                                        onSelect={() =>
-                                            document
-                                            .getElementById("my-documents")
-                                            ?.scrollIntoView({ behavior: "smooth" })
-                                        }
-                                    >
-                                        <Eye size={15} />
-                                        View all documents
-                                    </DropdownMenuItem>
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        </div>
+                        </Link>
                     ))}
                 </div>
             ) : (
-            <div className="flex flex-col items-center px-5 py-12 text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-slate-500">
-                    <FileText size={23} />
+                <div className="flex flex-col items-center px-5 py-12 text-center">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-slate-500">
+                        <FileText size={23} />
+                    </div>
+
+                    <h3 className="mt-4 text-sm font-semibold text-slate-800">
+                        No documents found.
+                    </h3>
+
+                    <p className="mt-1 text-sm text-slate-500">
+                        {searchQuery.trim()
+                            ? "Try another search term."
+                            : "Your recently edited documents will appear here."}
+                    </p>
                 </div>
-
-                <h3 className="mt-4 text-sm font-semibold text-slate-800">
-                    No documents match your search.
-                </h3>
-
-                <p className="mt-1 text-sm text-slate-500">
-                    Try another search term.
-                </p>
-            </div>
             )}
 
             <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-5 py-4">
@@ -145,18 +87,12 @@ export default function RecentDocuments({
                     Showing {filteredDocuments.length} of {documents.length} documents
                 </p>
 
-                <Button
-                    type="button"
-                    variant="link"
-                    className="h-auto shrink-0 p-0 text-sm font-semibold text-blue-600"
-                    onClick={() => {
-                    document.getElementById("my-documents")?.scrollIntoView({
-                        behavior: "smooth",
-                    });
-                    }}
-                >
-                    View all
-                </Button>
+                <div className="h-auto p-0 text-sm font-semibold text-blue-600">
+                    <Link href="/documents" className="flex items-center gap-2 text-sm font-semibold text-blue-600">
+                        View all
+                        <ArrowRight size={15} className="ml-1" />
+                    </Link>
+                </div>
             </div>
         </CardContent>
         </Card>

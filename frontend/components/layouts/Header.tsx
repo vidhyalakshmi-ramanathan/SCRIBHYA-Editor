@@ -1,19 +1,13 @@
 "use client";
 
 import { Menu, Search, Bell, ChevronDown, UserRound, LogOut } from "lucide-react";
-
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/app/lib/authContext";
-
-type HeaderProps = {
-  onMenuClick: () => void;
-  searchQuery: string;
-  onSearchChange: (value: string) => void;
-};
+import { HeaderProps } from "@/app/lib/props";
 
 export default function Header({ onMenuClick, searchQuery, onSearchChange }: HeaderProps) {
   const { user, logout } = useAuth();

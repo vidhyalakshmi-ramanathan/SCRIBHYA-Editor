@@ -1,42 +1,55 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { History, RotateCcw, Clock, FileText, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { History, RotateCcw, Clock, FileText, X, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-
 import { Button } from "@/components/ui/button";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
-import { DocumentVersion, getVersions, restoreVersion, getDocument } from "@/app/lib/doc";
-
-type VersionHistoryDialogProps = {
-    docID: string;
-    token: string;
-    open: boolean;
-    onOpenChange: (open: boolean) => void;
-    onRestored: (document: Document) => void;
-};
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { getVersions, restoreVersion, getDocument, getVersion } from "@/app/lib/doc";
+import { DocumentVersionDetailRes, DocumentVersionsList } from "@/app/lib/types";
+import { VersionHistoryDialogProps } from "@/app/lib/props";
+import VersionContentPreview from "./VersionContentPreview";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 
 export default function VersionHistoryDialog({
     docID,
     token,
+    collabVersion,
     open,
     onOpenChange,
     onRestored,
 }: VersionHistoryDialogProps) {
-    const [versions, setVersions] = useState<DocumentVersion[]>([]);
-    const [selectedVersionID, setSelectedVersionID] = useState<number | null>(
-        null
-    );
+    const [versions, setVersions] = useState<DocumentVersionsList[]>([]);
+    const [selectedVersion, setSelectedVersion] = useState<number | null>(null);
+    const [selectedVersionDetail, setSelectedVersionDetail] = useState<DocumentVersionDetailRes | null>(null);
+    const [isPreviewLoading, setIsPreviewLoading] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
-    const [restoringVersionID, setRestoringVersionID] = useState<number | null>(
-        null
-    );
+    const [restoringVersion, setRestoringVersion] = useState<number | null>(null);
+    const [showRestoreConfirm, setShowRestoreConfirm] = useState(false);
+    const previewRequestID = useRef(0);
+
+    const fetchVersionDetail = async (version: number) => {
+        const requestID = ++previewRequestID.current;
+
+        setIsPreviewLoading(true);
+        setSelectedVersionDetail(null);
+
+        try {
+            const data = await getVersion(docID, version, token);
+
+            if (requestID === previewRequestID.current) {
+                setSelectedVersionDetail(data);
+            }
+        } catch (error) {
+            if (requestID === previewRequestID.current) {
+                toast.error(error instanceof Error ? error.message : "Failed to load version preview.");
+            }
+        } finally {
+            if (requestID === previewRequestID.current) {
+                setIsPreviewLoading(false);
+            }
+        }
+    };
 
     useEffect(() => {
         if (!open) return;
@@ -45,28 +58,30 @@ export default function VersionHistoryDialog({
 
         async function loadVersions() {
             setIsLoading(true);
+            setVersions([]);
+            setSelectedVersion(null);
+            setSelectedVersionDetail(null);
 
             try {
                 const data = await getVersions(docID, token);
 
-                if (!cancelled) {
-                    // Display the newest version first.
-                    const sortedVersions = [...(data ?? [])].sort(
-                        (a, b) => b.versionID - a.versionID
-                    );
+                if (cancelled) return;
 
-                    setVersions(sortedVersions);
-                    setSelectedVersionID(
-                        sortedVersions[0]?.versionID ?? null
-                    );
+                const sortedVersions = [...(data ?? [])].sort(
+                    (a, b) => b.version - a.version
+                );
+
+                setVersions(sortedVersions);
+
+                if (sortedVersions.length > 0) {
+                    const latestVersion = sortedVersions[0].version;
+
+                    setSelectedVersion(latestVersion);
+                    await fetchVersionDetail(latestVersion);
                 }
-            } catch (err) {
+            } catch (error) {
                 if (!cancelled) {
-                    toast.error(
-                        err instanceof Error
-                            ? `Failed to load versions: ${err.message}`
-                            : "Failed to load version history."
-                    );
+                    toast.error(error instanceof Error ? error.message : "Failed to load version history.");
                 }
             } finally {
                 if (!cancelled) {
@@ -79,51 +94,47 @@ export default function VersionHistoryDialog({
 
         return () => {
             cancelled = true;
+            previewRequestID.current++;
         };
     }, [open, docID, token]);
 
-    const selectedVersion = versions.find(
-        (version) => version.versionID === selectedVersionID
+    const selectedVersionItem = versions.find(
+        (version) => version.version === selectedVersion
     );
 
     const handleRestore = async () => {
-        if (selectedVersionID === null || restoringVersionID !== null) return;
+        if (selectedVersion === null || restoringVersion !== null) return;
 
-        const versionID = selectedVersionID;
-        setRestoringVersionID(versionID);
+        const version = selectedVersion;
+        setRestoringVersion(version);
 
         try {
-            await restoreVersion(docID, versionID, token);
+            await restoreVersion( docID, version, collabVersion, token);
 
             const restoredDocument = await getDocument(docID, token);
 
             onRestored(restoredDocument);
-            toast.success(`Restored version ${versionID}.`);
+            toast.success(`Restored version ${version}.`);
             onOpenChange(false);
         } catch (err) {
-            toast.error(
-                err instanceof Error
-                    ? `Failed to restore version: ${err.message}`
-                    : "Failed to restore version."
-            );
+            toast.error(err instanceof Error ? `Failed to restore version: ${err.message}` : "Failed to restore version.");
         } finally {
-            setRestoringVersionID(null);
+            setRestoringVersion(null);
         }
     };
 
     return (
+        <>
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent
                 showCloseButton={false}
                 className="flex h-[85vh] max-h-[850px] w-[95vw] max-w-6xl flex-col gap-0 overflow-hidden rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100 sm:max-w-6xl"
             >
-                {/* Header */}
                 <DialogHeader className="flex shrink-0 flex-row items-center justify-between border-b border-slate-200 px-5 py-4 text-left dark:border-slate-800 sm:px-7">
                     <div className="flex items-center gap-3">
                         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800">
                             <History className="h-5 w-5" />
                         </div>
-
                         <div className="space-y-1">
                             <DialogTitle className="text-lg font-semibold">
                                 Version history
@@ -171,28 +182,22 @@ export default function VersionHistoryDialog({
                                         No saved versions yet
                                     </p>
                                     <p className="mt-1 text-xs leading-5 text-slate-500">
-                                        Click Save Version in your editor to
-                                        create your first snapshot.
+                                        Click Save Version in your editor to create your first snapshot.
                                     </p>
                                 </div>
                             ) : (
                                 <div className="relative space-y-1">
                                     <div className="absolute bottom-5 left-[23px] top-5 w-px bg-slate-200 dark:bg-slate-700" />
-
                                     {versions.map((version, index) => {
-                                        const isSelected =
-                                            version.versionID ===
-                                            selectedVersionID;
-
+                                        const isSelected = version.version === selectedVersion;
                                         return (
                                             <button
-                                                key={version.versionID}
+                                                key={version.version}
                                                 type="button"
-                                                onClick={() =>
-                                                    setSelectedVersionID(
-                                                        version.versionID
-                                                    )
-                                                }
+                                                onClick={() => {
+                                                    setSelectedVersion(version.version);
+                                                    fetchVersionDetail(version.version);
+                                                }}
                                                 className={`relative flex w-full gap-3 rounded-xl p-3 text-left transition-colors ${
                                                     isSelected
                                                         ? "bg-white shadow-sm ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700"
@@ -213,20 +218,17 @@ export default function VersionHistoryDialog({
                                                     <div className="flex flex-wrap items-center gap-2">
                                                         <span className="text-sm font-semibold">
                                                             Version{" "}
-                                                            {version.versionID}
+                                                            {version.version}
                                                         </span>
-
                                                         {index === 0 && (
                                                             <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
                                                                 Latest
                                                             </span>
                                                         )}
                                                     </div>
-
                                                     <p className="mt-1 truncate text-xs text-slate-500">
-                                                        {version.modifiedByUsername}
+                                                        {version.modifiedByUserName}
                                                     </p>
-
                                                     <p className="mt-1.5 text-xs leading-5 text-slate-400">
                                                         {new Date(
                                                             version.createdAt
@@ -240,58 +242,56 @@ export default function VersionHistoryDialog({
                             )}
                         </div>
                     </aside>
-
                     {/* Right: Selected version preview */}
                     <section className="flex min-h-0 min-w-0 flex-col">
-                        {selectedVersion ? (
+                        {selectedVersionItem ? (
                             <>
                                 <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-800 sm:px-7">
                                     <div className="min-w-0">
-                                        <p className="text-xs font-medium text-slate-500">
-                                            PREVIEWING VERSION{" "}
-                                            {selectedVersion.versionID}
-                                        </p>
-                                        <h3 className="mt-1 truncate text-lg font-semibold">
-                                            {selectedVersion.title ||
-                                                "Untitled document"}
-                                        </h3>
-                                        <p className="mt-1 text-xs text-slate-500">
-                                            <Clock className="mr-1 inline h-3.5 w-3.5" />
-                                            {new Date(
-                                                selectedVersion.createdAt
-                                            ).toLocaleString()}
-                                        </p>
-                                    </div>
+                                        {selectedVersionItem ? (
+                                            <>
+                                                <p className="text-xs font-medium text-slate-500">
+                                                    PREVIEWING VERSION {selectedVersionItem.version}
+                                                </p>
 
+                                                <h3 className="mt-1 truncate text-lg font-semibold">
+                                                    {selectedVersionItem.title || "Untitled document"}
+                                                </h3>
+
+                                                <p className="mt-1 text-xs text-slate-500">
+                                                    <Clock className="mr-1 inline h-3.5 w-3.5" />
+                                                    {new Date(selectedVersionItem.createdAt).toLocaleString()}
+                                                </p>
+                                            </>
+                                        ) : null}
+                                    </div>
                                     <Button
                                         type="button"
-                                        onClick={handleRestore}
-                                        disabled={
-                                            restoringVersionID !== null
-                                        }
+                                        onClick={() => setShowRestoreConfirm(true)}
+                                        disabled={restoringVersion !== null || isPreviewLoading}
                                         className="shrink-0"
                                     >
-                                        <RotateCcw className="mr-2 h-4 w-4" />
-                                        {restoringVersionID ===
-                                        selectedVersion.versionID
-                                            ? "Restoring..."
-                                            : "Restore this version"}
+                                        <RotateCcw className="mr-2 h-5 w-5" />
+                                        Restore this version
                                     </Button>
                                 </div>
 
                                 <div className="min-h-0 flex-1 overflow-y-auto bg-white px-5 py-6 dark:bg-slate-950 sm:px-8 sm:py-8">
                                     <article className="mx-auto max-w-3xl">
                                         <div className="mb-6 flex items-center gap-2 text-xs text-slate-400">
-                                            <FileText className="h-4 w-4" />
+                                            <FileText className="h-5 w-5" />
                                             Read-only preview
                                         </div>
-
-                                        {selectedVersion.content?.trim() ? (
-                                            <div
-                                                className="prose prose-slate max-w-none break-words dark:prose-invert"
-                                                dangerouslySetInnerHTML={{
-                                                    __html: selectedVersion.content,
-                                                }}
+                                        {isPreviewLoading ? (
+                                            <div className="flex items-center justify-center py-12">
+                                                <Loader2 className="h-5 w-5 animate-spin" />
+                                                <span className="ml-2 text-sm text-muted-foreground">
+                                                    Loading preview...
+                                                </span>
+                                            </div>
+                                        ) : selectedVersionDetail?.content ? (
+                                            <VersionContentPreview
+                                                content={selectedVersionDetail.content}
                                             />
                                         ) : (
                                             <p className="text-sm italic text-slate-400">
@@ -313,8 +313,7 @@ export default function VersionHistoryDialog({
                                         : "Select a version"}
                                 </h3>
                                 <p className="mt-2 max-w-xs text-sm text-slate-500">
-                                    Choose a snapshot from the timeline to
-                                    preview its document content.
+                                    Choose a snapshot from the timeline to preview its document content.
                                 </p>
                             </div>
                         )}
@@ -322,5 +321,41 @@ export default function VersionHistoryDialog({
                 </div>
             </DialogContent>
         </Dialog>
+        <AlertDialog
+            open={showRestoreConfirm}
+            onOpenChange={setShowRestoreConfirm}
+        >
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>
+                        Restore version {selectedVersion}?
+                    </AlertDialogTitle>
+
+                    <AlertDialogDescription>
+                        This will restore the document to the selected historical
+                        version. Your current document content will be replaced.
+                        A new version snapshot may be created by the server.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+
+                <AlertDialogFooter>
+                    <AlertDialogCancel disabled={restoringVersion !== null}>
+                        Cancel
+                    </AlertDialogCancel>
+
+                    <AlertDialogAction
+                        onClick={(event) => {
+                            event.preventDefault();
+                            setShowRestoreConfirm(false);
+                            handleRestore();
+                        }}
+                        disabled={restoringVersion !== null}
+                    >
+                        {restoringVersion !== null ? "Restoring..." : "Yes, restore"}
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+        </>
     );
 }

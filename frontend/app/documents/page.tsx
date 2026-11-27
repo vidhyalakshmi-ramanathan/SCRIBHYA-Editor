@@ -1,37 +1,28 @@
 "use client";
 
-import { Plus, Search, FileText, Clock3, Users, MoreHorizontal, ExternalLink } from "lucide-react";
-import { useAppShell } from "@/components/layouts/AppShell";
+import { Plus, Search, FileText, Clock3, Users } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import {
-    Card,
-    CardContent,
-} from "@/components/ui/card";
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Card, CardContent } from "@/components/ui/card";
 import { useAuth } from "../lib/authContext";
 import { useEffect, useState } from "react";
-import { createDocument, Document, getMyDocuments } from "../lib/doc";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-
-const initials =  "AR"
-const color =  "bg-blue-100 text-blue-700"
+import { useAppShell } from "@/components/layouts/AppShellContent";
+import { DocumentResponse } from "../lib/types";
+import { formatRelativeTime } from "../lib/utils";
+import AvatarGroup from "@/components/common/AvatarGroup";
+import { createDocument, getMyDocuments } from "../lib/doc";
 
 export default function DocumentsPage() {
     const router = useRouter();
     const [isCreating, setIsCreating] = useState(false);
     const { searchQuery, setSearchQuery } = useAppShell();
-    const { token } = useAuth();
+    const { user, token } = useAuth();
     
-    const [documents, setDocuments] = useState<Document[]>([]);
+    const [documents, setDocuments] = useState<DocumentResponse[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     
@@ -51,9 +42,7 @@ export default function DocumentsPage() {
                 }
             } catch (err) {
                 if (!cancelled) {
-                   setError(
-                        err instanceof Error ? err.message : "Failed to load documents.",
-                    );
+                   setError(err instanceof Error ? err.message : "Failed to load documents.");
                 }
             } finally {
                 if (!cancelled) {
@@ -73,7 +62,7 @@ export default function DocumentsPage() {
         try {
             setIsCreating(true);
 
-            const document = await createDocument("Untitled document", "", token);
+            const document = await createDocument("Untitled document", {}, "General", token);
 
             if (!document.docID) {
                 throw new Error("The server did not return a document ID.");
@@ -153,65 +142,42 @@ export default function DocumentsPage() {
                 </p>
             ) : (
                 <Card className="gap-0 overflow-hidden rounded-xl border-slate-200 py-0 shadow-sm">
-                    <CardContent className="p-0">
+                    <CardContent className="max-h-[60vh] overflow-y-auto p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                         {filteredDocuments.length > 0 ? (
-                            filteredDocuments.map((doc, index) => (
-                                <div
-                                    key={doc.docID}
-                                    className={`flex items-center gap-3 p-4 transition hover:bg-slate-50 sm:gap-4 sm:p-5 ${
-                                        index < documents.length - 1
-                                        ? "border-b border-slate-100"
-                                        : ""
-                                    }`}
-                                >
+                            filteredDocuments.map((doc) => (
+                                <Link href={`/documents/${doc.documentID}?from=documents`} key={doc.documentID} className="flex items-center gap-3 px-5 py-4 transition hover:bg-slate-50 sm:gap-4">
                                     <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-                                        <FileText size={21} />
-                                    </div>
-
-                                    <div className="min-w-0 flex-1">
-                                        <Link
-                                            href={`/documents/${doc.docID}`}
-                                            className="block truncate text-sm font-medium text-slate-800 transition hover:text-blue-600"
-                                        >
-                                            {doc.title}
-                                        </Link>
-
-                                        <p className="mt-1 truncate text-xs text-slate-500">
-                                            Engineering
-                                        </p>
-
-                                        <div className="mt-2 flex items-center gap-1.5 text-xs text-slate-400">
-                                            <Clock3 size={13} />
-                                            <span>Updated {formatRelativeTime(doc.updatedAt)}</span>
-                                        </div>
-                                    </div>
-
-                                    <div className="hidden items-center gap-2 sm:flex">
-                                        <div
-                                            className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold ${color}`}
-                                            aria-label={`Collaborator ${initials}`}
-                                        >
-                                            {initials}
+                                            <FileText size={21} />
                                         </div>
 
-                                        <Users size={16} className="text-slate-400" />
-                                    </div>
+                                        <div className="min-w-0 flex-1">
+                                            <p className="truncate text-sm font-semibold text-slate-800">
+                                                {doc.title}
+                                            </p>
 
-                                    <DropdownMenu>
-                                        <DropdownMenuTrigger className="h-9 w-9 shrink-0 text-slate-400 hover:text-slate-700">
-                                            <MoreHorizontal size={20} />
-                                        </DropdownMenuTrigger>
+                                            <p className="mt-1 truncate text-xs text-slate-500">
+                                                {doc.category}
+                                            </p>
 
-                                        <DropdownMenuContent align="end">
-                                            <DropdownMenuItem>
-                                                <Link href={`/documents/${doc.docID}`}>
-                                                    <ExternalLink size={16} />
-                                                    Open document
-                                                </Link>
-                                            </DropdownMenuItem>
-                                        </DropdownMenuContent>
-                                    </DropdownMenu>
-                                </div>
+                                            <div className="mt-2 flex items-center gap-1.5 text-xs text-slate-400">
+                                                <Clock3 size={13} />
+                                                <span>Updated {formatRelativeTime(doc.updatedAt)}</span>
+                                            </div>
+                                        </div>
+
+                                        <div className="hidden items-center gap-2 sm:flex">
+                                            <div className="hidden w-28 shrink-0 justify-end sm:flex">
+                                                <AvatarGroup
+                                                    members={doc.members ?? []}
+                                                    ownerID={doc.ownerID}
+                                                    currentUserID={user?.userID ?? ""}
+                                                    max={2}
+                                                />
+                                            </div>
+
+                                            <Users size={16} className="text-slate-400" />
+                                        </div>
+                                </Link>
                             ))
                         ) : (
                         <div className="flex flex-col items-center px-5 py-12 text-center">
@@ -250,49 +216,4 @@ export default function DocumentsPage() {
         </div>
     </main>
     );
-}
-
-function formatRelativeTime(dateString: string): string {
-    const date = new Date(dateString);
-
-    if (Number.isNaN(date.getTime())) {
-        return "recently";
-    }
-
-    const diffSeconds = Math.floor(
-        (Date.now() - date.getTime()) / 1000,
-    );
-
-    if (diffSeconds < 0) {
-        return "just now";
-    }
-
-    if (diffSeconds < 60) {
-        return "just now";
-    }
-
-    const minutes = Math.floor(diffSeconds / 60);
-    if (minutes < 60) {
-        return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
-    }
-
-    const hours = Math.floor(minutes / 60);
-    if (hours < 24) {
-        return `${hours} hour${hours === 1 ? "" : "s"} ago`;
-    }
-
-    const days = Math.floor(hours / 24);
-    if (days === 1) {
-        return "yesterday";
-    }
-
-    if (days < 7) {
-        return `${days} days ago`;
-    }
-
-    return date.toLocaleDateString(undefined, {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-    });
 }

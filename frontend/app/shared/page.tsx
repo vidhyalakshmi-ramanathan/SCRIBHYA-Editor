@@ -1,60 +1,78 @@
 "use client";
 
-import { useAppShell } from "@/components/layouts/AppShell";
 import Link from "next/link";
 import { Search, FileText, Clock3, Users, FolderOpen, MoreHorizontal, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-
-const sharedDocuments = [
-  {
-    id: "1",
-    title: "Project Architecture",
-    category: "Engineering",
-    owner: "Alex Rivera",
-    initials: "AR",
-    role: "Editor",
-    updated: "10 minutes ago",
-    color: "bg-blue-100 text-blue-700",
-  },
-  {
-    id: "2",
-    title: "Sprint Planning",
-    category: "Team Workspace",
-    owner: "Sarah Kim",
-    initials: "SK",
-    role: "Viewer",
-    updated: "2 hours ago",
-    color: "bg-purple-100 text-purple-700",
-  },
-  {
-    id: "3",
-    title: "Product Requirements",
-    category: "Product",
-    owner: "Michael Jones",
-    initials: "MJ",
-    role: "Editor",
-    updated: "Yesterday",
-    color: "bg-green-100 text-green-700",
-  },
-];
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { useAppShell } from "@/components/layouts/AppShellContent";
+import { useAuth } from "../lib/authContext";
+import { useCallback, useEffect, useState } from "react";
+import { Roles, SharedDocument, SharedDocumentsResponse } from "../lib/types";
+import { getSharedDocuments } from "../lib/doc";
+import { formatRelativeTime, getRoleStyle } from "../lib/utils";
 
 export default function SharedPage() {
+    const { token } = useAuth();
     const { searchQuery, setSearchQuery } = useAppShell();
 
-    const filteredDocuments = sharedDocuments.filter((doc) =>
-        `${doc.title} ${doc.owner} ${doc.category}`
-        .toLowerCase().includes(searchQuery.trim().toLowerCase())
+    const [documents, setDocuments] = useState<SharedDocument[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+
+    const fetchSharedDocuments = useCallback(async () => {
+        if (!token) return;
+
+        try {
+            setIsLoading(true);
+            setError(null);
+
+            const result = await getSharedDocuments(token);
+            setDocuments(result.sharedDocuments);
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Failed to load shared documents."
+            );
+        } finally {
+            setIsLoading(false);
+        }
+    }, [token]);
+
+    useEffect(() => {
+        fetchSharedDocuments();
+    }, [fetchSharedDocuments]);
+
+    const filteredDocuments = documents.filter((doc) =>
+        `${doc.title} ${doc.sharedBy} ${doc.category}`
+            .toLowerCase()
+            .includes(searchQuery.trim().toLowerCase())
     );
-    
+
+    if (!token) return null;
+
+    if (isLoading) {
+        return (
+            <div className="flex min-h-[60vh] items-center justify-center">
+                Loading shared documents...
+            </div>
+        );
+    }
+
+    if (error) {
+        return (
+            <div className="py-10 text-center text-destructive">
+                {error}
+                <Button onClick={fetchSharedDocuments} variant="outline">
+                    Try again
+                </Button>
+            </div>
+        );
+    }
+
     return (
     <main className="min-h-screen p-5 sm:p-8">
         <div className="mx-auto max-w-6xl">
@@ -93,110 +111,76 @@ export default function SharedPage() {
             </div>
             
             <Card className="gap-0 overflow-hidden rounded-xl border-slate-200 py-0 shadow-sm">
-                <CardContent className="p-0">
-                    {filteredDocuments.length > 0 ? (
-                    filteredDocuments.map((doc, index) => (
-                        <div
-                            key={doc.id}
-                            className={`flex items-center gap-3 p-4 transition hover:bg-slate-50 sm:gap-4 sm:p-5 ${
-                                index < filteredDocuments.length - 1
-                                ? "border-b border-slate-100"
-                                : ""
-                            }`}
-                        >
-                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-                                <FileText size={21} />
-                            </div>
-
-                            <div className="min-w-0 flex-1">
-                                <Link
-                                    href={`/documents/${doc.id}`}
-                                    className="block truncate text-sm font-medium text-slate-800 hover:text-blue-600"
-                                >
-                                    {doc.title}
-                                </Link>
-                                <p className="mt-1 truncate text-xs text-slate-500">
-                                    {doc.category} · Shared by {doc.owner}
-                                </p>
-
-                                <div className="mt-2 flex items-center gap-1.5 text-xs text-slate-400">
-                                    <Clock3 size={13} />
-                                    <span>Updated {doc.updated}</span>
+                <CardContent className="max-h-[60vh] overflow-y-auto p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    {filteredDocuments.length > 0 ? (                 
+                        filteredDocuments.map((doc, index) => (
+                            <Link
+                                key={doc.documentID}
+                                href={`/documents/${doc.documentID}?from=shared`}
+                                className={`flex items-center gap-3 p-4 transition hover:bg-slate-50 sm:gap-4 sm:p-5 ${
+                                    index < filteredDocuments.length - 1
+                                        ? "border-b border-slate-100"
+                                        : ""
+                                }`}
+                            >
+                                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                                    <FileText size={21} />
                                 </div>
 
-                                {/* Show role on small screens too */}
-                                <div className="mt-2 sm:hidden">
-                                    <Badge
-                                        variant="secondary"
-                                        className={
-                                        doc.role === "Editor"
-                                            ? "bg-blue-50 text-blue-700"
-                                            : "bg-slate-100 text-slate-600"
-                                        }
-                                    >
-                                        {doc.role}
-                                    </Badge>
-                                </div>
-                            </div>
+                                <div className="min-w-0 flex-1">
+                                    <p className="truncate text-sm font-medium text-slate-800">
+                                        {doc.title}
+                                    </p>
 
-                            <div className="hidden shrink-0 text-right sm:block">
-                                <Badge
-                                variant="secondary"
-                                className={
-                                    doc.role === "Editor"
-                                    ? "bg-blue-50 text-blue-700"
-                                    : "bg-slate-100 text-slate-600"
-                                }
-                                >
+                                    <p className="mt-1 truncate text-xs text-slate-500">
+                                        {doc.category} · Shared by {doc.sharedBy}
+                                    </p>
+
+                                    <div className="mt-2 flex items-center gap-1.5 text-xs text-slate-400">
+                                        <Clock3 size={13} />
+                                        <span>Updated {formatRelativeTime(doc.updatedAt)}</span>
+                                    </div>
+                                </div>
+
+                                <span className={`shrink-0 rounded-md px-3 py-1.5 text-xs font-medium ${getRoleStyle(doc.role)}`}>
                                     {doc.role}
-                                </Badge>
+                                </span>
 
-                                <div className="mt-2 flex items-center justify-end gap-1 text-xs text-slate-400">
-                                    <Users size={13} />
-                                    <span>{doc.initials}</span>
-                                </div>
+                                <ExternalLink
+                                    size={17}
+                                    className="shrink-0 text-slate-400"
+                                />
+                            </Link>
+                        ))
+                    ) : (
+                        documents.length === 0 ? (
+                            <div className="py-12 text-center">
+                                <FolderOpen size={30} className="mx-auto text-slate-400" />
+                                <h3 className="mt-3 text-sm font-semibold text-slate-700">
+                                    No shared documents yet
+                                </h3>
+                                <p className="mt-1 text-sm text-slate-500">
+                                    Documents shared with you will appear here.
+                                </p>
                             </div>
-
-                            <DropdownMenu>
-                                <DropdownMenuTrigger className="h-9 w-9 shrink-0 text-slate-400 hover:text-slate-700">
-                                    <MoreHorizontal size={20} />
-                                </DropdownMenuTrigger>
-
-                                <DropdownMenuContent align="end">
-                                    <DropdownMenuItem>
-                                        <Link href={`/documents/${doc.id}`}>
-                                            <ExternalLink size={16} />
-                                            Open document
-                                        </Link>
-                                    </DropdownMenuItem>
-                                </DropdownMenuContent>
-                            </DropdownMenu>
+                    ) : 
+                        <div className="py-12 text-center">
+                            <FolderOpen size={30} className="mx-auto text-slate-400" />
+                            <h3 className="mt-3 text-sm font-semibold text-slate-700">
+                                No matching documents
+                            </h3>
+                            <p className="mt-1 text-sm text-slate-500">
+                                Try a different search term.
+                            </p>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="mt-4"
+                                onClick={() => setSearchQuery("")}
+                            >
+                                Clear search
+                            </Button>
                         </div>
-                    ))) : (
-                    <div className="flex flex-col items-center px-5 py-12 text-center">
-                        <FolderOpen
-                            size={30}
-                            className="text-slate-400"
-                        />
-                        <h3 className="mt-3 text-sm font-semibold text-slate-700">
-                            No shared documents found
-                        </h3>
-                        <p className="mt-1 text-sm text-slate-500">
-                            Try a different search term.
-                        </p>
-
-                        {searchQuery.trim() && (
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="mt-4"
-                            onClick={() => setSearchQuery("")}
-                        >
-                            Clear search
-                        </Button>
-                        )}
-                    </div>
                     )}
                 </CardContent>
             </Card>
@@ -204,10 +188,3 @@ export default function SharedPage() {
     </main>
     );
 }
-
-
-        
-
-       
-
-        

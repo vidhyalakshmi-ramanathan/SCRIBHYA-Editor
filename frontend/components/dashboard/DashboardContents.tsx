@@ -1,48 +1,119 @@
 "use client";
 
 import Link from "next/link";
-import {
-    Plus,
-    FileText,
-    Users,
-    Clock3,
-    ArrowRight,
-    Mail,
-    Sparkles,
-} from "lucide-react";
-
+import { Plus, FileText, Users, Clock3, ArrowRight, Mail, Sparkles, Check, X, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-    Card,
-    CardContent,
-    CardHeader,
-    CardTitle,
-} from "@/components/ui/card";
-
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import StatCard from "./StatCard";
 import RecentDocuments from "./RecentDocuments";
-
-type DocumentItem = {
-    title: string;
-    category: string;
-    updated: string;
-    initials: string;
-    color: string;
-};
-
-type DashboardContentProps = {
-    documents: DocumentItem[];
-    searchQuery: string;
-    onCreateDocument: () => void;
-};
+import { useAuth } from "@/app/lib/authContext";
+import { useState } from "react";
+import { toast } from "sonner";
+import { useRouter } from "next/navigation";
+import { DashboardContentProps } from "@/app/lib/props";
+import AllInvitationsDialog from "./AllInvitationsDialog";
+import { PendingInvite } from "@/app/lib/types";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
+import { acceptInvite, createDocument, declineInvite } from "@/app/lib/doc";
+import { ApiError } from "@/app/lib/apiUtils";
+import { getRoleStyle } from "@/app/lib/utils";
 
 export default function DashboardContent({
     documents,
     searchQuery,
-    onCreateDocument,
+    recentDocuments,
+    sharedDocuments,
+    pendingInvites,
+    refreshDashboard
 }: DashboardContentProps) {
+    const { user, token } = useAuth();
+    const router = useRouter();
+
+    const [isCreating, setIsCreating] = useState(false);
+    const [showAllInvites, setShowAllInvites] = useState(false);
+    const [selectedInvite, setSelectedInvite] = useState<PendingInvite | null>(null);
+    const [selectedAction, setSelectedAction] = useState<"accept" | "decline" | null>(null);
+    const [processingInviteID, setProcessingInviteID] = useState<string | null>(null);
+
+    async function handleCreateDocument() {
+        if (!token || isCreating) return;
+
+        try {
+            setIsCreating(true);
+
+            const doc = await createDocument("Untitled document", {}, "General", token);
+
+            if (!doc.docID) {
+                throw new Error("The server did not return a document ID.");
+            }
+            toast.success("Document created successfully!");
+            router.push(`/documents/${doc.docID}`);
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : "Failed to create document.");
+        } finally {
+            setIsCreating(false);
+        }
+    }
+
+    function requestInviteAction( invite: PendingInvite, action: "accept" | "decline" ) {
+        setSelectedInvite(invite);
+        setSelectedAction(action);
+    }
+
+    async function handleAction( invite: PendingInvite, action: "accept" | "decline" ) {
+        if (!token || processingInviteID) return;
+
+        setProcessingInviteID(invite.invitationID);
+
+        try {
+            if (action === "accept") {
+                await acceptInvite( invite.documentID, invite.invitationID, token );
+            } else {
+                await declineInvite( invite.documentID, invite.invitationID, token );
+            }
+
+            setSelectedInvite(null);
+            setSelectedAction(null);
+
+            toast.success(
+                action === "accept"
+                    ? "Invitation accepted successfully!"
+                    : "Invitation declined successfully!"
+            );
+
+            const refreshed = await refreshDashboard();
+
+            if (!refreshed) {
+                toast.error("Dashboard refresh failed. Please reload.");
+            }
+
+        } catch (error) {
+            if (error instanceof ApiError) {
+                if (error.status === 409 || error.status === 404) {
+                    setSelectedInvite(null);
+                    setSelectedAction(null);
+
+                    toast.error(error.message);
+
+                    const refreshed = await refreshDashboard();
+
+                    if (!refreshed) {
+                        toast.error("Could not refresh invitations. Please reload.");
+                    }
+                } else {
+                    toast.error(error.message);
+                }
+            } else {
+                toast.error(error instanceof Error ? error.message : `Failed to ${action} invitation.`);
+            }
+        } finally {
+            setProcessingInviteID(null);
+        }
+    }
+
     return (
+        <>
         <main
             id="dashboard"
             className="mx-auto max-w-7xl space-y-8 p-4 sm:p-6 lg:p-8"
@@ -55,7 +126,7 @@ export default function DashboardContent({
                     </p>
 
                     <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-                        Welcome back!
+                        Welcome back, {user?.username ?? "there"}!
                     </h1>
 
                     <p className="mt-2 text-sm text-slate-500 sm:text-base">
@@ -65,11 +136,12 @@ export default function DashboardContent({
 
                 <Button
                     type="button"
-                    onClick={onCreateDocument}
+                    onClick={handleCreateDocument}
+                    disabled={isCreating}
                     className="gap-2 rounded-xl bg-blue-600 px-5 py-3 shadow-lg shadow-blue-600/20 hover:bg-blue-700"
                 >
                     <Plus size={18} />
-                    Create document
+                    {isCreating ? "Creating..." : "Create document"}
                 </Button>
             </section>
 
@@ -86,7 +158,7 @@ export default function DashboardContent({
 
                 <StatCard
                     title="Shared with me"
-                    value={8}
+                    value={sharedDocuments.length}
                     description="Documents shared with you"
                     icon={Users}
                     iconColor="text-purple-600"
@@ -95,7 +167,7 @@ export default function DashboardContent({
 
                 <StatCard
                     title="Recently updated"
-                    value={5}
+                    value={recentDocuments.length}
                     description="Updated in the last 7 days"
                     icon={Clock3}
                     iconColor="text-emerald-600"
@@ -109,7 +181,7 @@ export default function DashboardContent({
                     {/* Recent documents */}
                     <div id="my-documents" className="scroll-mt-24">
                         <RecentDocuments
-                            documents={documents}
+                            documents={recentDocuments}
                             searchQuery={searchQuery}
                         />
                     </div>
@@ -136,31 +208,45 @@ export default function DashboardContent({
                         </CardHeader>
 
                         <CardContent className="p-5">
-                            <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-4">
-                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-slate-500 shadow-sm">
-                                    <FileText size={19} />
+                            {sharedDocuments.length > 0 ? (
+                                <div className="space-y-3">
+                                    {sharedDocuments.slice(0, 3).map((doc) => (
+                                        <Link href={`/documents/${doc.documentID}?from=dashboard`} key={doc.documentID} className="flex items-center gap-3 rounded-xl bg-slate-50 p-4">
+                                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-slate-500 shadow-sm">
+                                                <FileText size={19} />
+                                            </div>
+
+                                            <div className="min-w-0 flex-1">
+                                                <p className="truncate text-sm font-semibold text-slate-800">
+                                                    {doc.title}
+                                                </p>
+
+                                                <p className="mt-1 text-xs text-slate-500">
+                                                    Shared by {doc.sharedBy}
+                                                </p>
+                                            </div>
+
+                                            <span className={`shrink-0 rounded-md px-3 py-1.5 text-xs font-medium ${getRoleStyle(doc.role)}`}>
+                                                {doc.role}
+                                            </span>
+                                        </Link>
+                                    ))}
                                 </div>
-
-                                <div className="min-w-0 flex-1">
-                                    <p className="truncate text-sm font-semibold text-slate-800">
-                                        Team meeting notes
+                            ) : (
+                                <div className="rounded-xl bg-slate-50 p-6 text-center">
+                                    <p className="text-sm font-medium text-slate-700">
+                                        No shared documents yet
                                     </p>
-
                                     <p className="mt-1 text-xs text-slate-500">
-                                        Shared by Alex Rivera
+                                        Documents shared with you will appear here.
                                     </p>
                                 </div>
-
-                                <Badge
-                                    variant="secondary"
-                                    className="shrink-0 bg-purple-100 text-purple-700 hover:bg-purple-100"
+                            )}
+                            <div className="mt-4 flex justify-center">
+                                <Link
+                                    href="/shared"
+                                    className="flex items-center gap-2 text-sm font-semibold text-blue-600"
                                 >
-                                    Editor
-                                </Badge>
-                            </div>
-
-                            <div className="flex flex-row items-center justify-center bg-slate-50">
-                                <Link href="/shared" className="flex flex-row items-center gap-3 mt-2 h-auto text-sm font-semibold text-blue-600">
                                     Browse shared documents
                                     <ArrowRight size={16} />
                                 </Link>
@@ -169,7 +255,6 @@ export default function DashboardContent({
                     </Card>
                 </div>
 
-                {/* Right column */}
                 <div className="space-y-6">
                     {/* Invitations */}
                     <Card className="gap-0 rounded-2xl border-slate-200 py-0 shadow-sm">
@@ -190,15 +275,84 @@ export default function DashboardContent({
                         </CardHeader>
 
                         <CardContent className="p-5">
-                            <div className="rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center">
-                                <p className="text-sm font-medium text-slate-700">
-                                    You're all caught up!
-                                </p>
+                            {pendingInvites.length > 0 ? (
+                                <div className="space-y-3">
+                                    {pendingInvites.slice(0, 3).map((invite) => (
+                                        <div
+                                            key={invite.invitationID}
+                                            className="rounded-xl border border-slate-200 p-4 transition-colors hover:border-slate-300"
+                                        >
+                                            <div className="flex items-start justify-between gap-3">
+                                                <div className="min-w-0 flex-1">
+                                                    <p className="truncate text-sm font-semibold text-slate-800">
+                                                        {invite.title}
+                                                    </p>
 
-                                <p className="mt-1 text-xs text-slate-500">
-                                    New invitations will appear here.
-                                </p>
-                            </div>
+                                                    <p className="mt-1 text-xs text-slate-500">
+                                                        Invited by {invite.inviterName}
+                                                    </p>
+                                                </div>
+
+                                                <Badge variant="secondary">
+                                                    {invite.role}
+                                                </Badge>
+                                            </div>
+
+                                            <div className="mt-3 flex items-center justify-between">
+                                                <span className="text-xs text-slate-400">
+                                                    Expires {new Date(invite.expiresAt).toLocaleDateString()}
+                                                </span>
+
+                                                <div className="flex items-center gap-2">
+                                                    <Button
+                                                        type="button"
+                                                        size="icon"
+                                                        variant="outline"
+                                                        title="Accept invitation"
+                                                        aria-label="Accept invitation"
+                                                        className="h-9 w-9 rounded-lg border-emerald-200 text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700"
+                                                        onClick={() => requestInviteAction(invite, "accept")}
+                                                    >
+                                                        <Check size={17} />
+                                                    </Button>
+
+                                                    <Button
+                                                        type="button"
+                                                        size="icon"
+                                                        variant="outline"
+                                                        title="Decline invitation"
+                                                        aria-label="Decline invitation"
+                                                        className="h-9 w-9 rounded-lg border-red-200 text-red-500 hover:bg-red-50 hover:text-red-600"
+                                                        onClick={() => requestInviteAction(invite, "decline")}
+                                                    >
+                                                        <X size={17} />
+                                                    </Button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                    {pendingInvites.length > 3 && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowAllInvites(true)}
+                                            className="mt-2 flex w-full items-center justify-center gap-2 py-2 text-sm font-semibold text-blue-600 transition-colors hover:text-blue-700"
+                                        >
+                                            View all {pendingInvites.length} invitations
+                                            <ArrowRight size={16} />
+                                        </button>
+                                    )}
+                                </div>
+                            ) : (
+                                <div className="rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center">
+                                    <p className="text-sm font-medium text-slate-700">
+                                        You're all caught up!
+                                    </p>
+
+                                    <p className="mt-1 text-xs text-slate-500">
+                                        New invitations will appear here.
+                                    </p>
+                                </div>
+                            )}
                         </CardContent>
                     </Card>
 
@@ -209,15 +363,15 @@ export default function DashboardContent({
                                 <Sparkles size={21} />
                             </div>
 
-                            <h2 className="mt-4 text-lg font-bold">Better together</h2>
+                            <h2 className="mt-4 text-lg font-bold">Better together - Ready to collaborate?</h2>
 
                             <p className="mt-2 text-sm leading-6 text-blue-100">
-                                Invite your teammates and work on documents together in real time.
+                                Open a document, invite your teammates, and work on documents together in real time.
                             </p>
 
                             <Button
                                 type="button"
-                                onClick={onCreateDocument}
+                                onClick={() => router.push("/documents")}
                                 variant="secondary"
                                 className="mt-5 gap-2 rounded-xl bg-white text-blue-700 hover:bg-blue-50"
                             >
@@ -228,6 +382,81 @@ export default function DashboardContent({
                     </Card>
                 </div>
             </section>
+
         </main>
+        <AllInvitationsDialog
+            open={showAllInvites}
+            onOpenChange={setShowAllInvites}
+            invitations={pendingInvites}
+            onRequestAction={requestInviteAction}
+            processingInviteID={processingInviteID}
+        />
+        <AlertDialog
+            open={!!selectedInvite && !!selectedAction}
+            onOpenChange={(open) => {
+                if (!open) {
+                    setSelectedInvite(null);
+                    setSelectedAction(null);
+                }
+            }}
+        >
+            <AlertDialogContent className="w-[calc(100%-2rem)] rounded-2xl sm:max-w-[420px]">
+                <AlertDialogHeader>
+                    <AlertDialogTitle>
+                        {selectedAction === "accept"
+                            ? "Accept invitation?"
+                            : "Decline invitation?"}
+                    </AlertDialogTitle>
+
+                    <AlertDialogDescription>
+                        {selectedAction === "accept" ? (
+                            <>
+                                You'll get access to{" "}
+                                <span className="font-medium text-foreground">
+                                    {selectedInvite?.title}
+                                </span>{" "}
+                                as a {selectedInvite?.role}.
+                            </>
+                        ) : (
+                            <>
+                                Are you sure you want to decline the invitation to{" "}
+                                <span className="font-medium text-foreground">
+                                    {selectedInvite?.title}
+                                </span>?
+                            </>
+                        )}
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+
+                <AlertDialogFooter>
+                    <AlertDialogCancel className="rounded-lg">
+                        Cancel
+                    </AlertDialogCancel>
+                    <AlertDialogAction
+                        onClick={async (event) => {
+                            event.preventDefault();
+
+                            if (!selectedInvite || !selectedAction || processingInviteID) return;
+
+                            await handleAction(selectedInvite, selectedAction);
+                        }}
+                        disabled={!!processingInviteID}
+                        className={ selectedAction === "accept" ? "rounded-lg bg-emerald-600 hover:bg-emerald-700" : "rounded-lg bg-red-600 hover:bg-red-700"}
+                    >
+                        {processingInviteID ? (
+                            <>
+                                <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                                Processing...
+                            </>
+                        ) : selectedAction === "accept" ? (
+                            "Accept invitation"
+                        ) : (
+                            "Decline invitation"
+                        )}
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+        </>
     );
 }

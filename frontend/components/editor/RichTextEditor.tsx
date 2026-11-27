@@ -7,10 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Separator } from "@/components/ui/separator";
 import { useEffect } from "react";
+import Underline from "@tiptap/extension-underline";
+import Link from "@tiptap/extension-link";
 
 type RichTextEditorProps = {
-    initialContent: string;
-    onChange: (content: string) => void;
+    initialContent: Record<string, any>;
+    onChange: (content: Record<string, any>) => void;
 };
 
 export default function RichTextEditor({
@@ -19,28 +21,27 @@ export default function RichTextEditor({
 }: RichTextEditorProps) {
     const editor = useEditor({
         extensions: [
-            StarterKit,
+            StarterKit.configure({
+                heading: {
+                    levels: [1, 2, 3, 4, 5, 6],
+                },
+            }),
+            Underline,
+            Link.configure({
+                openOnClick: false,
+            }),
         ],
-    content: initialContent,
-    immediatelyRender: false,
-    onUpdate: ({ editor }) => {
-      onChange(editor.getHTML());
-    },
-    editorProps: {
-      attributes: {
-        class:
-          "min-h-[60vh] w-full outline-none text-base leading-8 text-slate-700 prose prose-slate max-w-none",
+        immediatelyRender: false,
+        onUpdate: ({ editor }) => {
+            onChange(editor.getJSON());
         },
-    },
+        editorProps: {
+        attributes: {
+            class:
+            "min-h-[60vh] w-full outline-none text-base leading-8 text-slate-700 prose prose-slate max-w-none",
+            },
+        },
     });
-
-    useEffect(() => {
-        if (!editor) return;
-
-        if (editor.getHTML() !== initialContent) {
-            editor.commands.setContent(initialContent || "");
-        }
-    }, [editor, initialContent]);
 
     if (!editor) {
         return (
