@@ -23,6 +23,7 @@ type DocumentModel interface {
 	GetMyDocs(userID string) ([]dto.MyDocuments, error)
 	GetDocumentForUpdate(tx *gorm.DB, documentID string) (*doc.Documents, error)
 	UpdateDocTx(tx *gorm.DB, document *doc.Documents) error
+	GetDocumentMembersIncludeOwner(documentIDs []string) (map[string][]dto.Members, error)
 }
 
 type documentModel struct {
@@ -99,10 +100,10 @@ func (u *documentModel) GetMyDocs(userID string) ([]dto.MyDocuments, error) {
 	documents := make([]dto.MyDocuments, 0)
 	err := u.db.Model(&doc.Documents{}).
 		Select(`
-			documents.document_id AS documentID,
+			documents.document_id AS document_id,
             documents.title AS title,
             documents.category AS category,
-            documents.updated_at AS updatedAt
+            documents.updated_at AS updated_at
 		`).
 		Where("documents.owner_id= ?", userID).
 		Order("documents.updated_at DESC").
@@ -119,11 +120,11 @@ func (u *documentModel) GetRecentlyEdited(userID string, limit int) ([]dto.Recen
 
 	err := u.db.Model(&entities.Documents{}).
 		Select(`
-            documents.document_id AS documentID,
+            documents.document_id AS document_id,
             documents.title AS title,
             documents.category AS category,
-            documents.updated_at AS updatedAt,
-            documents.owner_id AS ownerID
+            documents.updated_at AS updated_at,
+            documents.owner_id AS owner_id
         `).
 		Joins(`
             LEFT JOIN permissions p
@@ -139,6 +140,60 @@ func (u *documentModel) GetRecentlyEdited(userID string, limit int) ([]dto.Recen
 		return nil, fmt.Errorf("fetching recent documents: %w", err)
 	}
 
+	if len(documents) == 0 {
+		return documents, nil
+	}
+
+	documentIDs := make([]string, 0, len(documents))
+
+	for _, doc := range documents {
+		documentIDs = append(documentIDs, doc.DocumentID)
+	}
+	// owners and members
+	var members []dto.DocumentMemberRow
+
+	err = u.db.Raw(`
+		SELECT
+			d.document_id AS document_id,
+            u.user_id AS user_id,
+            u.user_name AS username
+        FROM documents d
+        JOIN users u ON u.user_id = d.owner_id
+        WHERE d.document_id IN ?
+		
+		UNION
+		
+		SELECT
+			p.document_id AS document_id,
+			u.user_id AS user_id,
+			u.user_name AS username
+		FROM permissions p
+        JOIN users u ON u.user_id = p.user_id
+        WHERE p.document_id IN ?
+		`, documentIDs, documentIDs).Scan(&members).Error
+
+	if err != nil {
+		return nil, fmt.Errorf("fetching document collaborators: %w", err)
+	}
+
+	memberMap := make(map[string][]dto.Members)
+
+	for _, member := range members {
+		memberMap[member.DocumentID] = append(
+			memberMap[member.DocumentID],
+			dto.Members{
+				UserID:   member.UserID,
+				Username: member.Username,
+			},
+		)
+	}
+
+	for i := range documents {
+		documents[i].Members = memberMap[documents[i].DocumentID]
+		if documents[i].Members == nil {
+			documents[i].Members = []dto.Members{}
+		}
+	}
 	return documents, nil
 }
 
@@ -147,17 +202,17 @@ func (u *documentModel) GetSharedDocuments(userID string) ([]dto.SharedDocuments
 
 	err := u.db.Model(&entities.Documents{}).
 		Select(`
-            documents.document_id AS documentID,
+            documents.document_id AS document_id,
             documents.title AS title,
             documents.category AS category,
-            documents.updated_at AS updatedAt,
-            owner.user_name AS sharedBy,
-            owner.user_id AS sharedByID,
+            documents.updated_at AS updated_at,
+            owner.user_name AS shared_by,
+            owner.user_id AS shared_by_id,
             p.role AS role
         `).
 		Joins(`
             JOIN permissions p
-                ON p.document_id = documents.document_id"
+                ON p.document_id = documents.document_id
                 AND p.user_id = ?
         `, userID).
 		Joins("JOIN users owner ON owner.user_id = documents.owner_id").
@@ -205,4 +260,56 @@ func (u *documentModel) UpdateDocTx(tx *gorm.DB, document *doc.Documents) error 
 		return response.ErrNotFound
 	}
 	return nil
+}
+
+func (u *documentModel) GetDocumentMembersIncludeOwner(documentIDs []string) (map[string][]dto.Members, error) {
+	membersByDocument := make(map[string][]dto.Members)
+
+	if len(documentIDs) == 0 {
+		return membersByDocument, nil
+	}
+
+	var results []struct {
+		DocumentID string `gorm:"column:document_id"`
+		UserID     string `gorm:"column:user_id"`
+		Username   string `gorm:"column:username"`
+	}
+
+	err := u.db.Raw(`
+		SELECT
+			d.document_id AS document_id,
+			u.user_id AS user_id,
+			u.user_name AS username
+		FROM documents d
+		JOIN users u ON u.user_id = d.owner_id
+		WHERE d.document_id IN ?
+
+		UNION
+
+		SELECT
+			p.document_id AS document_id,
+			u.user_id AS user_id,
+			u.user_name AS username
+		FROM permissions p
+		JOIN users u ON u.user_id = p.user_id
+		WHERE p.document_id IN ?
+
+		ORDER BY username ASC
+	`, documentIDs, documentIDs).Scan(&results).Error
+
+	if err != nil {
+		return nil, err
+	}
+
+	for _, member := range results {
+		membersByDocument[member.DocumentID] = append(
+			membersByDocument[member.DocumentID],
+			dto.Members{
+				UserID:   member.UserID,
+				Username: member.Username,
+			},
+		)
+	}
+
+	return membersByDocument, nil
 }

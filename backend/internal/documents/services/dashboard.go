@@ -9,6 +9,7 @@ import (
 
 type DashboardService interface {
 	GetDashboard(userID string) (*dto.DashboardResponse, error)
+	GetSharedDocuments(userID string) ([]dto.SharedDocuments, error)
 }
 
 type dashboardService struct {
@@ -59,4 +60,13 @@ func (s *dashboardService) GetDashboard(userID string) (*dto.DashboardResponse, 
 		SharedDocuments: sharedDocuments,
 		PendingInvites:  pendingInvites,
 	}, nil
+}
+
+func (s *dashboardService) GetSharedDocuments(userID string) ([]dto.SharedDocuments, error) {
+	documents, err := s.docModel.GetSharedDocuments(userID)
+	if err != nil {
+		return nil, err
+	}
+
+	return documents, nil
 }

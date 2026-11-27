@@ -11,14 +11,15 @@ import (
 	auth "github.com/vidhyalakshmi-ramanathan/SCRIBHYA-Editor/internal/auth/models"
 	"github.com/vidhyalakshmi-ramanathan/SCRIBHYA-Editor/internal/documents/entities"
 	"github.com/vidhyalakshmi-ramanathan/SCRIBHYA-Editor/internal/documents/models"
+	"github.com/vidhyalakshmi-ramanathan/SCRIBHYA-Editor/internal/dto"
 	"github.com/vidhyalakshmi-ramanathan/SCRIBHYA-Editor/internal/enums"
 	"github.com/vidhyalakshmi-ramanathan/SCRIBHYA-Editor/internal/response"
 	"gorm.io/gorm"
 )
 
 type RoleService interface {
-	GetMemberDetails(userID, targetID, documentID string) (*entities.MemberDetailRes, error)
-	GetMembersList(userID, documentID string) ([]entities.MemberDetailRes, error)
+	GetMemberDetails(userID, targetID, documentID string) (*dto.MemberDetailRes, error)
+	GetMembersList(userID, documentID string) ([]dto.MemberDetailRes, error)
 	UpdateRole(userID, memberID, documentID string, role enums.Roles) error
 	DeleteMember(userID, memberID, documentID string) error
 	CheckAdminorOwner(userID, docID string) (*entities.Documents, error)
@@ -27,6 +28,7 @@ type RoleService interface {
 	GetMyInvites(userID string) (invites []invite.DocumentInvites, err error)
 	GetSentInvites(userID, docID string) (invites []invite.DocumentInvites, err error)
 	AcceptInvite(userID, inviteID string) error
+	DeclineInvite(userID, inviteID string) error
 }
 
 type roleService struct {
@@ -45,7 +47,7 @@ func NewRoleService(rolemodel models.RoleModel, userModel auth.UserModel, docMod
 	}
 }
 
-func (s *roleService) GetMemberDetails(userID, targetID, documentID string) (*entities.MemberDetailRes, error) {
+func (s *roleService) GetMemberDetails(userID, targetID, documentID string) (*dto.MemberDetailRes, error) {
 	document, err := s.CheckMember(userID, documentID)
 	if errors.Is(err, response.ErrUserNotMember) {
 		return nil, response.ErrForbidden
@@ -54,7 +56,7 @@ func (s *roleService) GetMemberDetails(userID, targetID, documentID string) (*en
 		return nil, err
 	}
 	if document.OwnerID == targetID {
-		return &entities.MemberDetailRes{
+		return &dto.MemberDetailRes{
 			UserID:     targetID,
 			DocumentID: document.DocumentID,
 			Role:       enums.Owner,
@@ -68,7 +70,7 @@ func (s *roleService) GetMemberDetails(userID, targetID, documentID string) (*en
 	if err != nil {
 		return nil, err
 	}
-	memberDetailsRes := &entities.MemberDetailRes{
+	memberDetailsRes := &dto.MemberDetailRes{
 		UserID:     memberDetails.UserID,
 		DocumentID: memberDetails.DocumentID,
 		Role:       memberDetails.Role,
@@ -76,7 +78,7 @@ func (s *roleService) GetMemberDetails(userID, targetID, documentID string) (*en
 	return memberDetailsRes, nil
 }
 
-func (s *roleService) GetMembersList(userID, documentID string) ([]entities.MemberDetailRes, error) {
+func (s *roleService) GetMembersList(userID, documentID string) ([]dto.MemberDetailRes, error) {
 	_, err := s.CheckMember(userID, documentID)
 	if errors.Is(err, response.ErrUserNotMember) {
 		return nil, response.ErrForbidden
@@ -85,27 +87,30 @@ func (s *roleService) GetMembersList(userID, documentID string) ([]entities.Memb
 		return nil, err
 	}
 
-	var members []entities.Permissions
-	members, err = s.rolemodel.GetMembersList(documentID)
+	members, err := s.rolemodel.GetMembersList(documentID)
 	if err != nil {
 		return nil, err
 	}
-	var membersDetailsRes []entities.MemberDetailRes
+	result := make([]dto.MemberDetailRes, 0, len(members))
 	for _, member := range members {
-		res := entities.MemberDetailRes{
+		result = append(result, dto.MemberDetailRes{
 			UserID:     member.UserID,
+			Username:   member.Username,
+			Email:      member.Email,
 			DocumentID: member.DocumentID,
 			Role:       member.Role,
-		}
-		membersDetailsRes = append(membersDetailsRes, res)
+		})
 	}
-	return membersDetailsRes, nil
+	return result, nil
 }
 
 func (s *roleService) UpdateRole(userID, memberID, documentID string, role enums.Roles) error {
 	document, err := s.CheckAdminorOwner(userID, documentID)
 	if err != nil {
 		return err
+	}
+	if userID == memberID {
+		return response.ErrForbidden
 	}
 	// owner role cannot be changed
 	if document.OwnerID == memberID {
@@ -119,7 +124,7 @@ func (s *roleService) UpdateRole(userID, memberID, documentID string, role enums
 		return err
 	}
 	//admin cannot change another admin
-	if document.OwnerID != userID && member.Role != enums.Admin {
+	if document.OwnerID != userID && member.Role == enums.Admin {
 		return response.ErrForbidden
 	}
 	return s.rolemodel.UpdateRole(memberID, documentID, role)
@@ -274,11 +279,8 @@ func (s *roleService) AcceptInvite(userID, inviteID string) error {
 		return err
 	}
 
-	if invite.Status != enums.InvitePending {
-		return response.ErrInviteNotPendingOrExpired
-	}
-	if time.Now().After(invite.ExpiresAt) {
-		return response.ErrInviteNotPendingOrExpired
+	if err := s.CheckInviteExpiration(invite); err != nil {
+		return err
 	}
 
 	user, err := s.userModel.GetUserByID(userID)
@@ -298,7 +300,7 @@ func (s *roleService) AcceptInvite(userID, inviteID string) error {
 		return err
 	}
 
-	return s.db.Transaction(func(tx *gorm.DB) error {
+	err = s.db.Transaction(func(tx *gorm.DB) error {
 		member := &entities.Permissions{
 			ID:         uuid.New().String(),
 			DocumentID: invite.DocumentID,
@@ -314,4 +316,62 @@ func (s *roleService) AcceptInvite(userID, inviteID string) error {
 		}
 		return nil
 	})
+
+	if errors.Is(err, response.ErrInviteNotPendingOrExpired) {
+		if expireErr := s.rolemodel.ExpireInviteIfNeeded(invite.ID); expireErr != nil {
+			return expireErr
+		}
+	}
+
+	return err
+}
+
+func (s *roleService) DeclineInvite(userID, inviteID string) error {
+	invite, err := s.rolemodel.FindInviteByID(inviteID)
+	if errors.Is(err, response.ErrNotFound) {
+		return response.ErrInviteNotExists
+	}
+	if err != nil {
+		return err
+	}
+
+	if err := s.CheckInviteExpiration(invite); err != nil {
+		return err
+	}
+
+	user, err := s.userModel.GetUserByID(userID)
+	if err != nil {
+		return err
+	}
+	if !strings.EqualFold(user.Email, invite.InvitedEmail) {
+		return response.ErrForbidden
+	}
+
+	err = s.db.Transaction(func(tx *gorm.DB) error {
+		return s.rolemodel.UpdateInviteStatus(tx, invite.ID, enums.InviteRejected)
+	})
+
+	if errors.Is(err, response.ErrInviteNotPendingOrExpired) {
+		if expireErr := s.rolemodel.ExpireInviteIfNeeded(invite.ID); expireErr != nil {
+			return expireErr
+		}
+	}
+
+	return err
+}
+
+func (s *roleService) CheckInviteExpiration(invite *invite.DocumentInvites) error {
+	if invite.Status != enums.InvitePending {
+		return response.ErrInviteNotPendingOrExpired
+	}
+
+	if !invite.ExpiresAt.After(time.Now()) {
+		if err := s.rolemodel.ExpireInviteIfNeeded(invite.ID); err != nil {
+			return err
+		}
+
+		return response.ErrInviteNotPendingOrExpired
+	}
+
+	return nil
 }

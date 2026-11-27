@@ -5,7 +5,6 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/vidhyalakshmi-ramanathan/SCRIBHYA-Editor/internal/documents/entities"
 	"github.com/vidhyalakshmi-ramanathan/SCRIBHYA-Editor/internal/documents/services"
 	"github.com/vidhyalakshmi-ramanathan/SCRIBHYA-Editor/internal/dto"
 	"github.com/vidhyalakshmi-ramanathan/SCRIBHYA-Editor/internal/middleware"
@@ -85,7 +84,7 @@ func (h *RoleHandler) UpdateRole(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
-	var role entities.UpdateRoleReq
+	var role dto.UpdateRoleReq
 	if err := json.NewDecoder(r.Body).Decode(&role); err != nil {
 		http.Error(w, "The JSON in the request is invalid", http.StatusBadRequest)
 		return
@@ -138,7 +137,7 @@ func (h *RoleHandler) CreateInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req *entities.AddUserRoleReq
+	var req *dto.AddUserRoleReq
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "The JSON in the request is invalid", http.StatusBadRequest)
@@ -212,5 +211,25 @@ func (h *RoleHandler) AcceptInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	response.JSON(w, http.StatusOK, dto.APIResponse{
 		Message: "Member Added Successfully!",
+	})
+}
+
+func (h *RoleHandler) DeclineInvite(w http.ResponseWriter, r *http.Request) {
+	inviteID := chi.URLParam(r, "inviteID")
+	if inviteID == "" {
+		http.Error(w, "Request parameter inviteID is required", http.StatusBadRequest)
+		return
+	}
+	claims, ok := middleware.GetClaims(r.Context())
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	if err := h.service.DeclineInvite(claims.UserID, inviteID); err != nil {
+		response.Error(w, err)
+		return
+	}
+	response.JSON(w, http.StatusOK, dto.APIResponse{
+		Message: "Invitation declined successfully!",
 	})
 }

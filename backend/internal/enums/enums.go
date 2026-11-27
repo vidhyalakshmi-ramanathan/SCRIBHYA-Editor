@@ -13,7 +13,7 @@ type Invites string
 
 const (
 	InvitePending  Invites = "pending"
-	InviteExpires  Invites = "expires"
+	InviteExpired  Invites = "expired"
 	InviteAccepted Invites = "accepted"
 	InviteRejected Invites = "rejected"
 )

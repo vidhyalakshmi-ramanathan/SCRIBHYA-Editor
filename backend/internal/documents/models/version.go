@@ -6,14 +6,15 @@ import (
 
 	"github.com/vidhyalakshmi-ramanathan/SCRIBHYA-Editor/internal/documents/entities"
 	doc "github.com/vidhyalakshmi-ramanathan/SCRIBHYA-Editor/internal/documents/entities"
+	"github.com/vidhyalakshmi-ramanathan/SCRIBHYA-Editor/internal/dto"
 	"github.com/vidhyalakshmi-ramanathan/SCRIBHYA-Editor/internal/response"
 	"gorm.io/gorm"
 )
 
 type VersionModel interface {
 	CreateVersion(tx *gorm.DB, version *doc.Version) error
-	GetVersions(documentID string) ([]doc.VersionsList, error)
-	GetVersion(documentID string, versionID int) (*doc.VersionDetailRes, error)
+	GetVersions(documentID string) ([]dto.VersionsList, error)
+	GetVersion(documentID string, versionID int) (*dto.VersionDetailRes, error)
 	GetLatestVersion(tx *gorm.DB, documentID string) (*doc.Version, error)
 	ApplyCollaborativeEdit(documentID string, document *doc.Documents, baseCollabVersion int) (bool, error)
 	UpdateSnapshotVersionTx(tx *gorm.DB, documentID string, version int) error
@@ -35,8 +36,8 @@ func (u *versionModel) CreateVersion(tx *gorm.DB, version *doc.Version) error {
 	return nil
 }
 
-func (u *versionModel) GetVersions(documentID string) ([]doc.VersionsList, error) {
-	documentVersions := make([]doc.VersionsList, 0)
+func (u *versionModel) GetVersions(documentID string) ([]dto.VersionsList, error) {
+	documentVersions := make([]dto.VersionsList, 0)
 	err := u.db.Raw(`
         SELECT
             v.id AS id,
@@ -59,8 +60,8 @@ func (u *versionModel) GetVersions(documentID string) ([]doc.VersionsList, error
 	return documentVersions, nil
 }
 
-func (u *versionModel) GetVersion(documentID string, version int) (*doc.VersionDetailRes, error) {
-	var docVersion doc.VersionDetailRes
+func (u *versionModel) GetVersion(documentID string, version int) (*dto.VersionDetailRes, error) {
+	var docVersion dto.VersionDetailRes
 	err := u.db.Raw(`
         SELECT
             v.id AS id,

@@ -34,3 +34,23 @@ func (h *DashboardHandler) GetDashboard(w http.ResponseWriter, r *http.Request) 
 		Data:    dashboard,
 	})
 }
+
+func (h *DashboardHandler) GetSharedDocuments(w http.ResponseWriter, r *http.Request) {
+	claims, ok := middleware.GetClaims(r.Context())
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	documents, err := h.service.GetSharedDocuments(claims.UserID)
+	if err != nil {
+		response.Error(w, err)
+		return
+	}
+	response.JSON(w, http.StatusOK, dto.APIResponse{
+		Message: "Shared Documents Retrieved!",
+		Data: map[string]interface{}{
+			"sharedDocuments": documents,
+		},
+	})
+}

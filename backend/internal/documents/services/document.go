@@ -11,6 +11,7 @@ import (
 	auth "github.com/vidhyalakshmi-ramanathan/SCRIBHYA-Editor/internal/auth/models"
 	"github.com/vidhyalakshmi-ramanathan/SCRIBHYA-Editor/internal/documents/entities"
 	"github.com/vidhyalakshmi-ramanathan/SCRIBHYA-Editor/internal/documents/models"
+	"github.com/vidhyalakshmi-ramanathan/SCRIBHYA-Editor/internal/dto"
 	"github.com/vidhyalakshmi-ramanathan/SCRIBHYA-Editor/internal/enums"
 	"github.com/vidhyalakshmi-ramanathan/SCRIBHYA-Editor/internal/response"
 	"gorm.io/datatypes"
@@ -19,16 +20,17 @@ import (
 
 type DocumentService interface {
 	CreateDoc(userID string, document *entities.Documents) (string, error)
-	GetDocByID(userID, documentID string) (*entities.DocumentDetails, error)
-	GetMyAllDocs(userID string) ([]entities.DocumentResponse, error)
+	GetDocByID(userID, documentID string) (*dto.DocumentDetails, error)
+	GetMyAllDocs(userID string) ([]dto.DocumentResponse, error)
 	UpdateDoc(userID string, document *entities.Documents) (*entities.Documents, error)
 	DeleteDoc(userID, documentID string) error
 	CheckEditPermission(userID, docID string) (*entities.Documents, error)
 	ApplyCollaborativeEdit(document *entities.Documents, baseVersion int) error
-	GetVersion(userID, documentID string, version int) (versionDetail *entities.VersionDetailRes, err error)
-	GetVersions(userID, documentID string) (versions []entities.VersionsList, err error)
+	GetVersion(userID, documentID string, version int) (versionDetail *dto.VersionDetailRes, err error)
+	GetVersions(userID, documentID string) (versions []dto.VersionsList, err error)
 	RestoreVersion(userID, documentID string, version, expectedCollabVersion int) (*entities.Documents, error)
 	SaveVersion(userID, documentID string) error
+	CheckAccess(userID, docID string) (*entities.Documents, error)
 }
 
 type documentService struct {
@@ -53,7 +55,7 @@ func (s *documentService) CreateDoc(userID string, document *entities.Documents)
 	if strings.TrimSpace(document.Title) == "" {
 		document.Title = "Untitled Document"
 	}
-	if len(document.Content) == 0 {
+	if len(document.Content) == 0 || string(document.Content) == "{}" || string(document.Content) == "null" {
 		document.Content = datatypes.JSON(
 			[]byte(`{"type":"doc","content":[{"type":"paragraph"}]}`),
 		)
@@ -87,7 +89,7 @@ func (s *documentService) CreateDoc(userID string, document *entities.Documents)
 	return document.DocumentID, nil
 }
 
-func (s *documentService) GetDocByID(userID, documentID string) (*entities.DocumentDetails, error) {
+func (s *documentService) GetDocByID(userID, documentID string) (*dto.DocumentDetails, error) {
 	doc, err := s.CheckAccess(userID, documentID)
 	if err != nil {
 		return nil, err
@@ -97,7 +99,7 @@ func (s *documentService) GetDocByID(userID, documentID string) (*entities.Docum
 	if doc.DeletedAt.Valid {
 		deletedAt = &doc.DeletedAt.Time
 	}
-	return &entities.DocumentDetails{
+	return &dto.DocumentDetails{
 		DocumentID:    doc.DocumentID,
 		Title:         doc.Title,
 		Content:       doc.Content,
@@ -112,15 +114,25 @@ func (s *documentService) GetDocByID(userID, documentID string) (*entities.Docum
 	}, nil
 }
 
-func (s *documentService) GetMyAllDocs(userID string) ([]entities.DocumentResponse, error) {
+func (s *documentService) GetMyAllDocs(userID string) ([]dto.DocumentResponse, error) {
 	documents, err := s.model.GetMyAllDocs(userID)
 	if err != nil {
 		return nil, err
 	}
-	result := make([]entities.DocumentResponse, 0, len(documents))
+	documentIDs := make([]string, 0, len(documents))
 
 	for _, doc := range documents {
-		result = append(result, entities.DocumentResponse{
+		documentIDs = append(documentIDs, doc.DocumentID)
+	}
+	membersMap, err := s.model.GetDocumentMembersIncludeOwner(documentIDs)
+	if err != nil {
+		return nil, err
+	}
+
+	result := make([]dto.DocumentResponse, 0, len(documents))
+
+	for _, doc := range documents {
+		result = append(result, dto.DocumentResponse{
 			DocumentID:    doc.DocumentID,
 			Title:         doc.Title,
 			CollabVersion: doc.CollabVersion,
@@ -129,6 +141,7 @@ func (s *documentService) GetMyAllDocs(userID string) ([]entities.DocumentRespon
 			Category:      doc.Category,
 			UpdatedAt:     doc.UpdatedAt,
 			UpdatedBy:     doc.UpdatedBy,
+			Members:       membersMap[doc.DocumentID],
 		})
 	}
 	return result, nil
@@ -256,7 +269,7 @@ func (s *documentService) ApplyCollaborativeEdit(document *entities.Documents, b
 	return nil
 }
 
-func (s *documentService) GetVersion(userID, documentID string, version int) (documentVersionDetail *entities.VersionDetailRes, err error) {
+func (s *documentService) GetVersion(userID, documentID string, version int) (documentVersionDetail *dto.VersionDetailRes, err error) {
 	_, err = s.CheckAccess(userID, documentID)
 	if err != nil {
 		return nil, err
@@ -268,7 +281,7 @@ func (s *documentService) GetVersion(userID, documentID string, version int) (do
 	return documentVersionDetail, nil
 }
 
-func (s *documentService) GetVersions(userID, documentID string) (versionsList []entities.VersionsList, err error) {
+func (s *documentService) GetVersions(userID, documentID string) (versionsList []dto.VersionsList, err error) {
 	_, err = s.CheckAccess(userID, documentID)
 	if err != nil {
 		return nil, err

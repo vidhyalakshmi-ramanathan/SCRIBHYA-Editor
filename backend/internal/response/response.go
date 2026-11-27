@@ -49,7 +49,7 @@ var (
 		Message: "You do not have the access",
 	}
 	ErrUserAlreadyMember = &AppError{
-		Code:    http.StatusForbidden,
+		Code:    http.StatusConflict,
 		Message: "User is already a member",
 	}
 	ErrUserNotMember = &AppError{
