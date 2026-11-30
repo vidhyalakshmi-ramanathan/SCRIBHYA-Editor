@@ -17,8 +17,12 @@ func UserRoutes(r chi.Router, userHandler *handlers.UserHandler) {
 }
 
 func DocumentRoutes(r chi.Router, documentHandler *doc.DocumentHandler, roleHandler *doc.RoleHandler, dashboardHandler *doc.DashboardHandler) {
-	r.Route("/dashboard", func(r chi.Router) {
-		r.With(middleware.AuthMiddleware).Get("/", dashboardHandler.GetDashboard)
+	r.Route("/user", func(r chi.Router) {
+		r.Use(middleware.AuthMiddleware)
+
+		r.Get("/dashboard", dashboardHandler.GetDashboard)
+		r.Get("/shared-documents", dashboardHandler.GetSharedDocuments)
+		r.Get("/invites", roleHandler.GetInvites) // includes all status, but currently only pending
 	})
 
 	r.Route("/docs", func(r chi.Router) {
@@ -50,13 +54,10 @@ func DocumentRoutes(r chi.Router, documentHandler *doc.DocumentHandler, roleHand
 				r.Post("/", roleHandler.CreateInvite)
 				r.Get("/", roleHandler.GetSentInvites)
 				r.Post("/{inviteID}/accept", roleHandler.AcceptInvite)
+				r.Post("/{inviteID}/decline", roleHandler.DeclineInvite)
 
 			})
 		})
-	})
-
-	r.Route("/user/invites", func(r chi.Router) {
-		r.With(middleware.AuthMiddleware).Get("/", roleHandler.GetInvites)
 	})
 }
 

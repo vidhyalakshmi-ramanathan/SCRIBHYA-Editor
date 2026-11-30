@@ -114,6 +114,19 @@ export async function inviteMember(docID: string, email: string, role: Roles, to
     );
 }
 
+export async function getDocumentMemberDetails(docID: string, memberID: string, token: string): Promise<DocumentMemberList> {
+    const response = await apiRequest<ApiResponse<DocumentMemberList>>(`/docs/${docID}/members/${memberID}`,
+        { method: "GET" },
+        token
+    );
+
+    if (!response.data) {
+        throw new Error("Member deatils data was not returned by the server.");
+    }
+
+    return response.data;
+}
+
 export async function getDocumentMembers(docID: string, token: string): Promise<DocumentMemberList[]> {
     const response = await apiRequest<ApiResponse<DocumentMemberList[]>>(`/docs/${docID}/members/`,
         { method: "GET" },

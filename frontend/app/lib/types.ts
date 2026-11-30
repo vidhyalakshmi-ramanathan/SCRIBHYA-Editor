@@ -121,7 +121,7 @@ export interface DocumentMemberList {
     username: string;
     email: string;
     documentID: string;
-	roles: Roles;
+	role: Roles;
 }
 
 export enum Roles {
