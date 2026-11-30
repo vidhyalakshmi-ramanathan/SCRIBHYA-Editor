@@ -17,19 +17,36 @@ This is an intermediate-level project, built with Go, PostgreSQL, Tiptap, Yjs, a
 - Dashboard API
 
 ## 🛠️ Tech Stack
-- Language: **Go**
-- HTTP Router: **Chi**
-- Database: **PostgreSQL**
-- ORM: **GORM**
-- Authentication: **JWT**
-- Real-Time Communication: **WebSockets**
-- Database Migrations: **Atlas**
-- Containerization: **Docker**
-- Frontend: **Next.jx, TypeScript, TailwindCSS**
-- Rich Text Editor: **Tiptap**
-- Collaboration Framework: **Yjs**
-- Collaboration Server:	**Hocuspocus (Node.js)**
-- Communication: **REST API, WebSocket**
+**Backend**
+<br/>
+![Go](https://img.shields.io/badge/Go-00ADD8?style=flat&logo=go&logoColor=white)
+![Chi](https://img.shields.io/badge/Chi-000000?style=flat&logo=go&logoColor=white)
+![GORM](https://img.shields.io/badge/GORM-00ADD8?style=flat&logo=go&logoColor=white)
+![JWT](https://img.shields.io/badge/JWT-000000?style=flat&logo=jsonwebtokens&logoColor=white)
+
+**Database & Infrastructure**
+<br/>
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat&logo=postgresql&logoColor=white)
+![Atlas](https://img.shields.io/badge/Atlas-46A2F1?style=flat&logo=arctos&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat&logo=docker&logoColor=white)
+
+**Frontend**
+<br/>
+![Next.js](https://img.shields.io/badge/Next.js-000000?style=flat&logo=next.js&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat&logo=typescript&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=flat&logo=tailwindcss&logoColor=white)
+
+**Real-Time Collaboration**
+<br/>
+![Tiptap](https://img.shields.io/badge/Tiptap-000000?style=flat&logo=tiptap&logoColor=white)
+![Yjs](https://img.shields.io/badge/Yjs-FF4088?style=flat&logoColor=white)
+![Hocuspocus](https://img.shields.io/badge/Hocuspocus-7C3AED?style=flat&logoColor=white)
+![WebSocket](https://img.shields.io/badge/WebSocket-010101?style=flat&logo=socketdotio&logoColor=white)
+
+**Communication**
+<br/>
+![REST API](https://img.shields.io/badge/REST_API-009688?style=flat&logo=fastapi&logoColor=white)
+![WebSocket](https://img.shields.io/badge/WebSocket-010101?style=flat&logo=socketdotio&logoColor=white)
 
 ## 🏗️ Architecture 
 The backend is organized into handlers, services, models, entities, middleware, and collaboration components. The collaboration server runs separately from the Go backend and handles real-time document synchronization using Yjs and Hocuspocus.
@@ -138,9 +155,15 @@ The dashboard provides a single endpoint for the main document-related informati
 - Atlas
 
 ### Configuration
-Create a .env file with the required database and JWT configuration, then run the database migrations and start the application.
+Create a `.env` file with the required database and JWT configuration.
 
-Do not commit `.env` or other secrets to the repository.
+Then:
+1. Configure the required environment variables.
+2. Run the database migrations using the project's Atlas configuration.
+3. Start the Go backend.
+4. Start the collaboration server.
+
+**Important:** Do not commit `.env` or other secrets to the repository.
 
 Run the database migrations using the project's Atlas configuration before starting the application.
 
