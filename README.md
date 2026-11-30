@@ -18,28 +18,33 @@ This is an intermediate-level project, built with Go, PostgreSQL, Tiptap, Yjs, a
 
 ## 🛠️ Tech Stack
 <p><strong>Backend</strong></p>
+
 ![Go](https://img.shields.io/badge/Go-00ADD8?style=flat&logo=go&logoColor=white)
 ![Chi](https://img.shields.io/badge/Chi-000000?style=flat&logo=go&logoColor=white)
 ![GORM](https://img.shields.io/badge/GORM-00ADD8?style=flat&logo=go&logoColor=white)
 ![JWT](https://img.shields.io/badge/JWT-000000?style=flat&logo=jsonwebtokens&logoColor=white)
 
 <p><strong>Database & Infrastructure</strong></p>
+
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat&logo=postgresql&logoColor=white)
 ![Atlas](https://img.shields.io/badge/Atlas-46A2F1?style=flat&logo=arctos&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat&logo=docker&logoColor=white)
 
 <p><strong>Frontend</strong></p>
+
 ![Next.js](https://img.shields.io/badge/Next.js-000000?style=flat&logo=next.js&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat&logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=flat&logo=tailwindcss&logoColor=white)
 
 <p><strong>Real-Time Collaboration</strong></p>
+
 ![Tiptap](https://img.shields.io/badge/Tiptap-000000?style=flat&logo=tiptap&logoColor=white)
 ![Yjs](https://img.shields.io/badge/Yjs-FF4088?style=flat&logoColor=white)
 ![Hocuspocus](https://img.shields.io/badge/Hocuspocus-7C3AED?style=flat&logoColor=white)
 ![WebSocket](https://img.shields.io/badge/WebSocket-010101?style=flat&logo=socketdotio&logoColor=white)
 
 <p><strong>Communication</strong></p>
+
 ![REST API](https://img.shields.io/badge/REST_API-009688?style=flat&logo=fastapi&logoColor=white)
 ![WebSocket](https://img.shields.io/badge/WebSocket-010101?style=flat&logo=socketdotio&logoColor=white)
 
