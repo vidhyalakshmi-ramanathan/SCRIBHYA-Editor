@@ -17,12 +17,8 @@ This is an intermediate-level project, built with Go, PostgreSQL, Tiptap, Yjs, a
 - Dashboard API
 
 ## 🛠️ Tech Stack
-<p><strong>Backend</strong></p>
 
-![Go](https://img.shields.io/badge/Go-00ADD8?style=for-the-badge&logo=go&logoColor=white)
-![Chi](https://img.shields.io/badge/Chi-000000?style=for-the-badge&logo=go&logoColor=white)
-![GORM](https://img.shields.io/badge/GORM-00ADD8?style=for-the-badge&logo=go&logoColor=white)
-![JWT](https://img.shields.io/badge/JWT-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white)
+Backend — !Go !Chi !GORM !JWT
 
 <p><strong>Database & Infrastructure</strong></p>
 
