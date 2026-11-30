@@ -31,20 +31,20 @@ This is an intermediate-level project, built with Go, PostgreSQL, Tiptap, Yjs, a
 - Collaboration Server:	**Hocuspocus (Node.js)**
 - Communication: **REST API, WebSocket**
 
-## Architecture 
+## 🏗️ Architecture 
 The backend is organized into handlers, services, models, entities, middleware, and collaboration components. The collaboration server runs separately from the Go backend and handles real-time document synchronization using Yjs and Hocuspocus.
 
-<img src="backend/images/architecture.png" alt="system architecture" width="500"/>
+![System Architecture](backend/images/architecture.png)
 
 ## 🔐 Role-Based Access Control
 Permissions are enforced on protected document operations and during WebSocket connection authorization.
 
-<img src="backend/images/roles.png" alt="roles" width="500"/>
+![Roles](backend/images/roles.png)
 
 * Admins cannot change the role of or remove another Admin.
 
 ## ⚡ Real-Time Collaboration
-I'm using Yjs for collaborative document editing and Hocuspocus as the WebSocket collaboration server.
+I'm using **Yjs** for collaborative document editing and **Hocuspocus** as the WebSocket collaboration server.
 
 When a client connects to a document:
 - The collaboration server authenticates the client's JWT & Document access is verified before establishing the connection.
@@ -81,18 +81,18 @@ For example, if two users edit different parts of a document simultaneously, OCC
 
 OCC answers:
 
-"Has someone else updated the document since I last read it?"
+> "Has someone else updated the document since I last read it?"
 
 It does not answer:
 
-"How can these two edits be merged?"
+> "How can these two edits be merged?"
 
 That is where CRDTs come in. The project uses Yjs, a CRDT-based framework, to handle concurrent editing and real-time synchronization.
 
-## Persistence & Snapshot Management
+## 💾 Persistence & Snapshot Management
 I'm using Yjs to manage collaborative document state, but persisting every individual update indefinitely can cause the update history to grow over time.
 
-To address this, I'm using a snapshot-based persistence approach. The current Yjs state can be periodically persisted as a snapshot or when the last editor disconnects.
+To address this, I'm using a **snapshot-based persistence approach**. The current Yjs state can be periodically persisted as a snapshot or when the last editor disconnects.
 
 These snapshots can be used to generate the document's JSON content, searchable text, and application-level version history.
 
@@ -112,7 +112,7 @@ Document updates and version creation are handled in the same database transacti
 ## 📊Dashboard
 The dashboard provides a single endpoint for the main document-related information a user needs after login.
 
-GET /dashboard - It returns:
+`GET /dashboard` - It returns:
 - Documents owned by the user
 - Recently updated accessible documents
 - Documents shared with the user
@@ -140,21 +140,25 @@ GET /dashboard - It returns:
 ### Configuration
 Create a .env file with the required database and JWT configuration, then run the database migrations and start the application.
 
-Do not commit .env or other secrets to the repository.
+Do not commit `.env` or other secrets to the repository.
 
 Run the database migrations using the project's Atlas configuration before starting the application.
 
 ### Collaboration Server Setup
 Navigate to the collaboration server:
 
+```bash
 cd collaboration-server
+```
 
 Initialize the Node.js project and install dependencies:
 
+```bash
 npm init -y
 npm install @hocuspocus/server @hocuspocus/extension-database yjs pg dotenv
 npm install -D typescript tsx @types/node @types/pg
 npx tsc --init
+```
 
 Configure the collaboration server environment and start it using the configured npm scripts.
 
@@ -162,11 +166,6 @@ Configure the collaboration server environment and start it using the configured
 
 The current implementation focuses primarily on backend functionality, including authentication, document management, access control, invitations, versioning, concurrency control, and WebSocket-based collaboration.
 
+The project is designed to demonstrate practical backend engineering concepts and the integration of real-time collaborative technologies into a full-stack application.
 
-Snapshot persistence: Does your Hocuspocus database extension actually compact updates into snapshots, or does it just persist Yjs updates?
-
-Version history: Are versions created from Yjs document snapshots, or does your Go backend still create versions from its own document content?
-
-OCC: Does OCC apply only to metadata and restoration, or does your Go API still accept document-body updates with a base version?
-
-Collaboration revisions: Are these actually tracked independently in your database, or is this planned?
+---
