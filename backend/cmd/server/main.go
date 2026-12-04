@@ -45,7 +45,7 @@ func main() {
 	hub := collaboration.NewHub()
 	go hub.Run()
 
-	collaborationHandler := collaboration.NewCollaborationHandler(roleService, collaborationService, hub)
+	collaborationHandler := collaboration.NewCollaborationHandler(documentService, roleService, collaborationService, hub)
 	userHandler := handlers.NewUserHandler(userService)
 	documentHandler := dochandler.NewDocumentHandler(documentService, hub)
 	roleHandler := rolehandler.NewRoleHandler(roleService)

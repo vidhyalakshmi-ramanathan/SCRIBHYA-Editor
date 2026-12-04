@@ -7,6 +7,7 @@ import (
 
 	"ariga.io/atlas-provider-gorm/gormschema"
 	user "github.com/vidhyalakshmi-ramanathan/SCRIBHYA-Editor/internal/auth/entities"
+	"github.com/vidhyalakshmi-ramanathan/SCRIBHYA-Editor/internal/collaboration"
 	"github.com/vidhyalakshmi-ramanathan/SCRIBHYA-Editor/internal/documents/entities"
 	doc "github.com/vidhyalakshmi-ramanathan/SCRIBHYA-Editor/internal/documents/entities"
 )
@@ -19,6 +20,7 @@ func main() {
 			&doc.Permissions{},
 			&entities.Version{},
 			&user.DocumentInvites{},
+			&collaboration.CollaborationState{},
 			// &entities.Comments{},
 		)
 	if err != nil {

@@ -65,18 +65,18 @@ export default function ShareDocumentDialog({
         (member) => member.userID === user?.userID
     );
 
-    const currentUserRole = currentMember?.roles;
+    const currentUserRole = currentMember?.role;
 
     const canInviteMembers = currentUserRole === Roles.OWNER || currentUserRole === Roles.ADMIN;
     const canChangeRole = currentUserRole === Roles.OWNER || currentUserRole === Roles.ADMIN;
     const canManageMember = (member: DocumentMemberList) => {
         if (!canChangeRole) return false;
 
-        if (member.roles === Roles.OWNER) return false;
+        if (member.role === Roles.OWNER) return false;
 
         if (member.userID === user?.userID) return false;
 
-        if ( currentUserRole === Roles.ADMIN && member.roles === Roles.ADMIN ) {
+        if ( currentUserRole === Roles.ADMIN && member.role === Roles.ADMIN ) {
             return false;
         }
 
@@ -407,7 +407,7 @@ export default function ShareDocumentDialog({
 
                                     {canManageMember(member) ? (
                                         <Select
-                                            value={member.roles}
+                                            value={member.role}
                                             onValueChange={(value) =>
                                                 handleRoleChange(member, value as Roles)
                                             }
@@ -426,8 +426,8 @@ export default function ShareDocumentDialog({
                                             </SelectContent>
                                         </Select>
                                     ) : (
-                                        <span className={`shrink-0 rounded-md px-3 py-1.5 text-xs font-medium ${getRoleStyle(member.roles)}`}>
-                                            {member.roles}
+                                        <span className={`shrink-0 rounded-md px-3 py-1.5 text-xs font-medium ${getRoleStyle(member.role)}`}>
+                                            {member.role}
                                         </span>
                                     )}
                                 </div>

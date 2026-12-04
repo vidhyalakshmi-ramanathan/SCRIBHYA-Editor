@@ -28,27 +28,29 @@ This is an intermediate-level project, built with Go, PostgreSQL, Tiptap, Yjs, a
 
 - **Communication** - ![REST API](https://img.shields.io/badge/REST_API-009688?style=flat-square&logo=fastapi&logoColor=white) ![WebSocket](https://img.shields.io/badge/WebSocket-010101?style=flat-square&logo=socketdotio&logoColor=white)
 
-## 🏗️ Architecture 
-The backend is organized into handlers, services, models, entities, middleware, and collaboration components. The collaboration server runs separately from the Go backend and handles real-time document synchronization using Yjs and Hocuspocus.
+## Architecture
 
 ![System Architecture](backend/images/architecture.png)
 
-## 🔐 Role-Based Access Control
+The collaboration server runs separately from the Go backend and handles real-time document synchronization using Yjs and Hocuspocus.
+
+## Role-Based Access Control
 Permissions are enforced on protected document operations and during WebSocket connection authorization.
 
 ![Roles](backend/images/roles.png)
 
 **Admins cannot change the role of or remove another Admin.*
 
-## ⚡ Real-Time Collaboration
+## Real-Time Collaboration
 I'm using **Yjs** for collaborative document editing and **Hocuspocus** as the WebSocket collaboration server.
 
 *When a client connects to a document:*
-- The collaboration server authenticates the client's JWT & Document access is verified before establishing the connection.
+- The collaboration server verifies the client's JWT and asks the Go backend to authorize the document before establishing the connection.
+- Existing connections are reauthorized on messages and every five seconds, so deleted documents and removed members lose their live connection; role changes update server-side write access.
 - Hocuspocus manages the collaboration session.
-- Yjs synchronizes document changes between connected clients.
+- Yjs synchronizes document changes between connected clients, and Hocuspocus persists encoded Yjs state in `collaboration_states`.
 
-Each WebSocket connection uses a read pump and write pump, while a Hub manages connected clients and broadcasts document updates.
+The browser uses `@hocuspocus/provider` and Tiptap's Collaboration extension. The old Go WebSocket hub remains in the repository for the earlier implementation, but it is not the collaboration transport when the Hocuspocus URL is configured.
 
 ### Why Hocuspocus? (Collaboration Server)
 Instead of implementing the entire collaboration synchronization layer in Go, I'm using Hocuspocus as a separate Node.js service.
@@ -66,7 +68,7 @@ This keeps the application logic separate from the collaboration infrastructure.
 - Document access is validated before collaboration begins.
 - Collaboration revisions are tracked separately from document versions.
 
-## 🔄 Optimistic Concurrency Control (OCC)
+## Optimistic Concurrency Control (OCC)
 
 The backend implements optimistic concurrency control to prevent stale document updates from overwriting newer changes.
 Each update includes a base document version. If a client submits an update based on an outdated version, the server rejects it.
@@ -86,14 +88,14 @@ For example, if two users edit different parts of a document simultaneously, OCC
 
 That is where CRDTs come in. The project uses Yjs, a CRDT-based framework, to handle concurrent editing and real-time synchronization.
 
-## 💾 Persistence & Snapshot Management
+## Persistence & Snapshot Management
 I'm using Yjs to manage collaborative document state, but persisting every individual update indefinitely can cause the update history to grow over time.
 
 To address this, I'm using a **snapshot-based persistence approach**. The current Yjs state can be periodically persisted as a snapshot or when the last editor disconnects.
 
-These snapshots can be used to generate the document's JSON content, searchable text, and application-level version history.
+The frontend also checkpoints the current Tiptap JSON to the Go document row after edits settle. This keeps document reads and the existing transactional version history current; `collabVersion` advances with Go's optimistic concurrency check. Manual Save Version flushes that checkpoint before creating the history snapshot.
 
-OCC remains useful for operations outside collaborative editing, such as updating document titles, categories, permissions, and restoring previous versions.
+OCC protects those checkpoint writes and remains useful for operations outside live editing, such as updating document titles, categories, permissions, and restoring previous versions.
 
 The document body is managed through Yjs, while the Go backend handles document metadata and version management.
 
@@ -115,7 +117,7 @@ The dashboard provides a single endpoint for the main document-related informati
 - Documents shared with the user
 - Pending document invitations
 
-## ✨  APIs
+## ✨ APIs
 | Area | Endpoints |
 | --- | --- |
 | Authentication | Register, Login |
@@ -163,12 +165,13 @@ npm install -D typescript tsx @types/node @types/pg
 npx tsc --init
 ```
 
-Configure the collaboration server environment and start it using the configured npm scripts.
+Configure the collaboration server environment and start it using the configured npm scripts. It needs `DATABASE_URL`, `SECRET_KEY`, and `GO_API_URL` (for example, `http://localhost:8080`); `PORT` defaults to `1234`, `HOST` defaults to `127.0.0.1`, and `ACCESS_CHECK_INTERVAL_MS` defaults to `5000`. The frontend needs `NEXT_PUBLIC_COLLAB_URL` (for example, `ws://localhost:1234`) and its Go API URL.
+
+The Go API and collaboration server must use the same PostgreSQL database and JWT secret.In deployments where the browser is on another machine, bind Hocuspocus to a reachable interface and use a public `wss://` URL for `NEXT_PUBLIC_COLLAB_URL`.
 
 ## ✨ Current Scope
 
-The current implementation focuses primarily on backend functionality, including authentication, document management, access control, invitations, versioning, concurrency control, and WebSocket-based collaboration.
+The current implementation uses Yjs and Hocuspocus for live collaborative editing, while Go remains responsible for authentication, document permissions, metadata, and transactional version history.
 
 The project is designed to demonstrate practical backend engineering concepts and the integration of real-time collaborative technologies into a full-stack application.
-
 ---

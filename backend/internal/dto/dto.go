@@ -161,7 +161,7 @@ type MemberDetailRes struct {
 	Username   string      `json:"username" gorm:"column:username"`
 	Email      string      `json:"email" gorm:"column:email"`
 	DocumentID string      `json:"documentID" gorm:"column:document_id"`
-	Role       enums.Roles `json:"roles" gorm:"column:role"`
+	Role       enums.Roles `json:"role" gorm:"column:role"`
 }
 
 type UpdateRoleReq struct {
